@@ -1,0 +1,12 @@
+node_modules/
+dist/
+target/
+.env
+.env.local
+*.log
+.DS_Store
+coverage/
+.stellar/
+test_snapshots/
+.wrangler/
+.dev.vars

@@ -1,0 +1,24 @@
+{
+  "name": "@bridgekey/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "BridgeKey backend: holds provider keys, runs eligibility and quotes, tracks payouts. The web app and the MCP agent both call it.",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts"
+  },
+  "dependencies": {
+    "@bridgekey/core": "0.1.0",
+    "@bridgekey/pq": "0.1.0",
+    "@bridgekey/providers": "0.1.0",
+    "@bridgekey/reflector": "0.1.0",
+    "@bridgekey/wallet": "0.1.0",
+    "@hono/node-server": "2.1.11",
+    "@stellar/stellar-sdk": "17.4.0",
+    "hono": "5.0.1"
+  }
+}

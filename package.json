@@ -1,0 +1,38 @@
+{
+  "name": "bridgekey",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An AI agent that cashes out Stellar USDC at the best local provider you are eligible for, inside limits you set.",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22",
+    "npm": ">=11"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w @bridgekey/api",
+    "dev:web": "npm run dev -w @bridgekey/web",
+    "mcp": "tsx packages/agent/src/main.ts",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck -w @bridgekey/web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:rust": "cargo test --workspace",
+    "build:web": "npm run build -w @bridgekey/web",
+    "build:contracts": "stellar contract build",
+    "fixture:pq": "tsx scripts/make-pq-fixture.ts",
+    "check": "npm run typecheck && npm test && npm run test:rust",
+    "dev:cf": "npm run build:web && wrangler dev",
+    "deploy": "npm run build:web && wrangler deploy"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0",
+    "wrangler": "4.173.1"
+  }
+}

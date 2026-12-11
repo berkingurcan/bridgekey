@@ -1,0 +1,10 @@
+{
+  "name": "@bridgekey/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared types and deterministic logic: eligibility, quote maths, ranking, payout lifecycle.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

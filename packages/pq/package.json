@@ -1,0 +1,16 @@
+{
+  "name": "@bridgekey/pq",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ML-DSA-65 allowance signing. The message is the allowance's Soroban XDR, so the contract can verify it byte for byte.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./lite": "./src/lite.ts"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.5.0",
+    "@noble/post-quantum": "0.8.0",
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@bridgekey/reflector",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads reference FX rates from a Reflector (SEP-40) oracle contract.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}

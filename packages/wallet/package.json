@@ -1,0 +1,16 @@
+{
+  "name": "@bridgekey/wallet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sumback (stellar-agent-auth) policy wallet integration: builds the per-payout policy, confirms approvals, and pays providers through the wallet. Includes a test-money sandbox wallet.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@bridgekey/core": "0.1.0",
+    "@bridgekey/pq": "0.1.0",
+    "@noble/hashes": "2.5.0",
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}
