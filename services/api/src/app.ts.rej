@@ -1,0 +1,47 @@
+diff a/services/api/src/app.ts b/services/api/src/app.ts	(rejected hunks)
+@@ -1,4 +1,3 @@
+-import { randomInt, randomUUID } from 'node:crypto';
+ import {
+   advanceTo,
+   createPayoutRecord,
+@@ -25,6 +24,7 @@ import {
+   toHex,
+   type Allowance,
+ } from '@bridgekey/pq';
++import { hexToBytes } from '@bridgekey/pq/lite';
+ import { IndicativeOnlyError, NotImplementedError, type ProviderRegistry } from '@bridgekey/providers';
+ import type { FxSource } from '@bridgekey/reflector';
+ import {
+@@ -70,10 +70,10 @@ function jsonSafe(value: unknown): unknown {
+   return value;
+ }
+ 
+-const fromHex = (hex: string) => {
+-  if (!/^(?:[0-9a-f]{2})*$/i.test(hex)) throw new RangeError('Not hex');
+-  return new Uint8Array(Buffer.from(hex, 'hex'));
+-};
++const fromHex = hexToBytes;
++
++/** Unique enough per millisecond: time in ms × 1000 plus a random 0–999. Web Crypto, so it runs on Node and Workers. */
++const freshNonce = (now: Date) => BigInt(now.getTime()) * 1000n + BigInt(crypto.getRandomValues(new Uint16Array(1))[0]! % 1000);
+ 
+ /** Least the user accepts: the quoted net payout minus the tolerance, rounded down to a minor unit. */
+ export function minimumPayout(quote: OffRampQuote, toleranceBps: number): bigint {
+@@ -226,7 +226,7 @@ export function createApp(deps: AppDeps): Hono {
+     }
+     const quote = stored.quote;
+ 
+-    let record = createPayoutRecord(randomUUID(), body.idempotencyKey, now());
++    let record = createPayoutRecord(crypto.randomUUID(), body.idempotencyKey, now());
+     record = transition(record, 'ELIGIBILITY_CHECK', undefined, now());
+     record = transition(record, 'QUOTE_RECEIVED', undefined, now());
+ 
+@@ -246,7 +246,7 @@ export function createApp(deps: AppDeps): Hono {
+       payoutCurrency: quote.outputCurrency,
+       quoteId: quoteIdHash(quote.providerQuoteId ?? order.transactionId),
+       expiresAt: BigInt(Math.floor(new Date(quote.quoteExpiresAt).getTime() / 1000)),
+-      nonce: BigInt(now().getTime()) * 1000n + BigInt(randomInt(1000)),
++      nonce: freshNonce(now()),
+     };
+     const policy: SumbackPolicy = buildSumbackPolicy(allowance, deps.serviceAgent, nowSeconds());
+ 

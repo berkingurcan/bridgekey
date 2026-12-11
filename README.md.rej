@@ -1,0 +1,42 @@
+diff a/README.md b/README.md	(rejected hunks)
+@@ -329,7 +329,7 @@ packages/
+   wallet/               Sumback policy builder and encoder, sandbox wallet, Sumback adapter
+   agent/                MCP server with the five agent tools
+ services/
+-  api/                  Hono API: quotes, one-call cash-out, approve-and-pay, status
++  api/                  Hono API: quotes, one-call cash-out, approve-and-pay, status (Node server and Cloudflare Worker)
+ apps/
+   web/                  Vite + React app: the one-screen cash-out, approve sheet and tracker
+ docs/
+@@ -337,9 +337,11 @@ docs/
+   decisions/            Architecture decisions (stack, Sumback, ML-DSA)
+ scripts/
+   make-pq-fixture.ts    Cross-language ML-DSA fixture for the contract tests
++  cpu-bench.ts          CPU time per API request, for Cloudflare's limits
++wrangler.jsonc          Cloudflare Worker: web app + API in one deploy
+ ```
+ 
+-**Working today:** the whole cash-out in sandbox mode, end to end in the browser: eligibility, quotes as you type, one-call cash-out with automatic re-quote inside the tolerance, on-device ML-DSA signing with the what-you-see-is-what-you-sign check, real signature verification, policy-enforced payment, and the live tracker. Also: the `allowance-verifier` contract with `approve_and_grant` (16 tests), the Sumback policy encoder (tested against the contract), and the MCP tools. 61 TypeScript tests.
++**Working today:** the whole cash-out in sandbox mode, end to end in the browser: eligibility, quotes as you type, one-call cash-out with automatic re-quote inside the tolerance, on-device ML-DSA signing with the what-you-see-is-what-you-sign check, real signature verification, policy-enforced payment, and the live tracker. Also: the `allowance-verifier` contract with `approve_and_grant` (16 tests), the Sumback policy encoder (tested against the contract), and the MCP tools. 63 TypeScript tests. Deploys to Cloudflare Workers as one Worker.
+ 
+ **Stubbed, with TODOs:** Gaian and SEP-24/38 network calls, the Sumback adapter on Testnet (confirm the approval transaction, call `execute`), passkey sign-in with Smart Account Kit, WebAuthn PRF to unlock the ML-DSA key, and provider webhooks. See [docs/PLAN.md](docs/PLAN.md).
+ 
+@@ -360,6 +362,18 @@ npm run dev:web             # web app on http://localhost:5173
+ 
+ The API starts in **sandbox mode** unless `BRIDGEKEY_MODE=testnet`: test-money provider and wallet, real ML-DSA verification, nothing on-chain. Without Reflector configured, it uses clearly labelled **DEV ONLY** placeholder rates.
+ 
++### Deploy to Cloudflare
++
++The web app and the API deploy together as one Cloudflare Worker: static files for the app, a Durable Object for the API and its state ([docs/decisions/0004](docs/decisions/0004-cloudflare.md)).
++
++```sh
++npx wrangler login          # once, opens your Cloudflare account in the browser
++npm run deploy              # builds the web app, then deploys to https://bridgekey.<your-subdomain>.workers.dev
++npm run dev:cf              # optional: the same Worker locally, on http://localhost:8787
++```
++
++It runs in sandbox mode (test money). Settings live in `wrangler.jsonc` under `vars`; add secrets with `npx wrangler secret put NAME`. The Workers Free plan allows 10 ms of CPU per request: warm requests fit (the heaviest, Approve, takes about 3 ms), but the first ones after a cold start can take about 20 ms and fail. The Workers Paid plan avoids that.
++
+ ### Contract
+ 
+ ```sh
