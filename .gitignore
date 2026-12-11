@@ -12,3 +12,5 @@ test_snapshots/
 .dev.vars
 .wrangler/
 .dev.vars
+*.rej
+*.patch
