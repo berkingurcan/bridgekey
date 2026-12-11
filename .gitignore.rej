@@ -1,7 +1,0 @@
-diff a/.gitignore b/.gitignore	(rejected hunks)
-@@ -8,3 +8,5 @@ target/
- coverage/
- .stellar/
- test_snapshots/
-+.wrangler/
-+.dev.vars

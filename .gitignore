@@ -10,3 +10,5 @@ coverage/
 test_snapshots/
 .wrangler/
 .dev.vars
+.wrangler/
+.dev.vars
