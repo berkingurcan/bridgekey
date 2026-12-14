@@ -32,9 +32,10 @@ interface Props {
   sandbox: boolean;
   onDone: () => void;
   onSent?: () => void;
+  onStatus?: (state: PayoutState, detail?: string) => void;
 }
 
-export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone, onSent }: Props) {
+export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone, onSent, onStatus }: Props) {
   const [payout, setPayout] = useState(initial);
   const [offline, setOffline] = useState(false);
   const [sending, setSending] = useState(false);
@@ -58,6 +59,12 @@ export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone, on
   }
 
   useEffect(() => {
+    onStatus?.(initial.status.state, initial.status.detail);
+    // report initial
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial.id]);
+
+  useEffect(() => {
     if (DONE.includes(state)) return;
     let delay = 1000;
     let timer: ReturnType<typeof setTimeout>;
@@ -68,7 +75,10 @@ export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone, on
         if (stopped) return;
         setOffline(false);
         delay = 1000;
-        setPayout(next);
+        setPayout((prev) => {
+          if (prev.status.state !== next.status.state) onStatus?.(next.status.state, next.status.detail);
+          return next;
+        });
         if (DONE.includes(next.status.state)) return;
       } catch {
         setOffline(true);

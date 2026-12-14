@@ -25,6 +25,7 @@ import {
 } from './profile.ts';
 
 type Phase = { kind: 'edit' } | { kind: 'track'; payout: Payout; providerName: string; payeeLabel: string };
+type FlowEvent = { at: string; label: string; detail?: string; tone?: 'ok' | 'warn' | 'err' };
 
 export function App() {
   const [config, setConfig] = useState<Config | null>(null);
@@ -42,6 +43,9 @@ export function App() {
   const [approval, setApproval] = useState<ApproveState | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'edit' });
   const [balance, setBalance] = useState<WalletBalance | null>(null);
+  const [flow, setFlow] = useState<FlowEvent[]>([{ at: new Date().toISOString(), label: 'Agent ready', detail: 'Waiting for user input' }]);
+  const log = (label: string, detail?: string, tone?: FlowEvent['tone']) =>
+    setFlow((f) => [...f.slice(-40), { at: new Date().toISOString(), label, ...(detail ? { detail } : {}), ...(tone ? { tone } : {}) }]);
 
   const destination = destinationFor(profile.country);
   const method = methodFor(profile);
@@ -73,14 +77,17 @@ export function App() {
     }
     const controller = new AbortController();
     setLoading(true);
+    log('get_quotes', `${amount} USDC → ${request.destination.country} (${request.destination.method})`);
     const timer = window.setTimeout(() => {
       getQuotes(request, controller.signal)
         .then((result) => {
           setQuotes(result);
           setQuoteError(null);
+          const best = result.live[0];
+          log('quotes_ready', best ? `${result.live.length} live, best ${best.providerName} ${best.quote.netPayout} ${best.quote.outputCurrency}` : 'no live quotes', best ? 'ok' : 'warn');
         })
         .catch((error: Error) => {
-          if (error.name !== 'AbortError') setQuoteError(error.message);
+          if (error.name !== 'AbortError') { setQuoteError(error.message); log('quotes_error', error.message, 'err'); }
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
@@ -115,6 +122,7 @@ export function App() {
     savePayee(profile, payeeValue);
     saveAmount(amount);
     setEditingPayee(false);
+    log('request_approval', `${option.providerName}, ${option.quote.inputAmount} USDC, ref ${option.ref.slice(0, 8)}`);
     setApproval({ step: 'preparing', option });
     try {
       const response = await cashout({
@@ -132,23 +140,29 @@ export function App() {
         allowance.maxAmount === parseAmount(option.quote.inputAmount, USDC_DECIMALS) &&
         allowance.payoutCurrency === option.quote.outputCurrency;
       if (!intact) {
+        log('approval_blocked', 'terms mismatch', 'err');
         setApproval({ step: 'error', option, message: 'The terms from the server do not match this cash-out, so this device will not sign them.' });
         return;
       }
       setApproval({ step: 'ready', option, response, allowance, message });
+      log('awaiting_user_approval', `payout ${response.payout.id.slice(0, 8)} · ${option.providerName} · receive ${option.quote.netPayout} ${option.quote.outputCurrency}`, 'ok');
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && typeof error.body.quoteRef === 'string') {
         const moved: QuoteOption = { ref: error.body.quoteRef, providerName: option.providerName, quote: error.body.quote as QuoteOption['quote'] };
+        log('rate_moved', `new net ${moved.quote.netPayout}`, 'warn');
         setApproval({ step: 'rate-moved', option: moved, previous: option });
         return;
       }
-      setApproval({ step: 'error', option, message: error instanceof Error ? error.message : String(error) });
+      const msg = error instanceof Error ? error.message : String(error);
+      log('cashout_error', msg, 'err');
+      setApproval({ step: 'error', option, message: msg });
     }
   }
 
   async function confirm() {
     if (!approval || approval.step !== 'ready') return;
     const ready = approval;
+    log('user_approved', 'signing ML-DSA-65 allowance');
     setApproval({ ...ready, step: 'signing' });
     try {
       const { signature, publicKey } = await signMessage(ready.message);
@@ -164,9 +178,12 @@ export function App() {
       markKeyRegistered(wallet);
       setApproval(null);
       setPhase({ kind: 'track', payout, providerName: ready.option.providerName, payeeLabel });
+      log('allowance_active', payout.status.state, 'ok');
       refreshBalance();
     } catch (error) {
-      setApproval({ step: 'error', option: ready.option, message: error instanceof Error ? error.message : String(error) });
+      const msg = error instanceof Error ? error.message : String(error);
+      log('approve_error', msg, 'err');
+      setApproval({ step: 'error', option: ready.option, message: msg });
     }
   }
 
@@ -181,7 +198,8 @@ export function App() {
         : 'Enter an amount';
 
   return (
-    <div className="app">
+    <div className="app-layout">
+      <div className="app">
       <header className="top">
         <span className="wordmark">BridgeKey</span>
         <button className="chip" onClick={() => setProfileOpen(true)} aria-label={`Money goes to ${countryName(profile.country)} by ${method.label}. Change`}>
@@ -209,10 +227,12 @@ export function App() {
             providerName={phase.providerName}
             payeeLabel={phase.payeeLabel}
             sandbox={config?.sandbox ?? false}
-            onSent={refreshBalance}
+            onSent={() => { log('crypto_sent', 'test USDC moved to provider', 'ok'); refreshBalance(); }}
+            onStatus={(s, d) => log('status', d ? `${s}: ${d}` : s, s === 'COMPLETED' ? 'ok' : s.includes('FAILED') || s.includes('REFUSED') ? 'err' : undefined)}
             onDone={() => {
               setPhase({ kind: 'edit' });
               refreshBalance();
+              log('done', 'ready for next cash-out');
             }}
           />
         ) : (
@@ -322,6 +342,22 @@ export function App() {
         onAcceptNewRate={startCashout}
         onClose={() => setApproval(null)}
       />
+      </div>
+      <aside className="agent-panel" aria-label="Agent flow">
+        <div className="agent-panel-head">
+          <span className="wordmark" style={{ fontSize: 16 }}>Agent flow</span>
+          <span className="chip" style={{ fontSize: 12 }}>dev</span>
+        </div>
+        <p className="hint" style={{ marginTop: 0 }}>What the agent is doing (live).</p>
+        <ol className="flow-log">
+          {[...flow].reverse().map((e, i) => (
+            <li key={i} className={`flow-log-item ${e.tone ?? ''}`}>
+              <div className="flow-log-top"><span className="flow-log-label">{e.label}</span><time>{new Date(e.at).toLocaleTimeString()}</time></div>
+              {e.detail && <div className="flow-log-detail">{e.detail}</div>}
+            </li>
+          ))}
+        </ol>
+      </aside>
     </div>
   );
 }

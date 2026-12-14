@@ -43,6 +43,19 @@ button, input, select { font: inherit; color: inherit; }
   margin: 0 auto;
   padding: 16px 16px 40px;
 }
+.app-layout { display: grid; grid-template-columns: minmax(0, 460px) minmax(280px, 420px); gap: 20px; justify-content: center; align-items: start; padding: 0 16px; }
+.app-layout .app { margin: 0; padding: 16px 0 40px; }
+.agent-panel { position: sticky; top: 16px; margin-top: 16px; padding: 16px; border-radius: 16px; background: #0b1322; border: 1px solid #24324b; min-height: 420px; }
+.agent-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.flow-log { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; max-height: 70vh; overflow: auto; }
+.flow-log-item { padding: 10px 10px; border-radius: 10px; background: #121c2f; border: 1px solid #22314d; }
+.flow-log-item.ok { border-color: #2e6b52; }
+.flow-log-item.warn { border-color: #7a5a1a; }
+.flow-log-item.err { border-color: #7a2e2e; }
+.flow-log-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--on-ink-muted); }
+.flow-log-label { color: #dbe6f7; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.flow-log-detail { margin-top: 4px; font-size: 12px; color: #b7c6dc; word-break: break-word; }
+@media (max-width: 980px) { .app-layout { grid-template-columns: 1fr; max-width: 520px; margin: 0 auto; } .agent-panel { position: static; max-height: none; } }
 
 /* Header */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 20px; }
