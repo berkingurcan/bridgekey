@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { parseAmount, USDC_DECIMALS } from '@bridgekey/core';
 import { allowanceFromJson, allowanceMessageLite, bytesToHex, hexToBytes, sameBytes } from '@bridgekey/pq/lite';
-import { ApiError, approve, cashout, getConfig, getQuotes, type Config, type Payout, type QuoteOption, type QuotesResponse } from './api.ts';
+import { ApiError, approve, cashout, getConfig, getQuotes, getWalletBalance, type Config, type Payout, type QuoteOption, type QuotesResponse, type WalletBalance } from './api.ts';
 import { ApproveSheet, type ApproveState } from './components/ApproveSheet.tsx';
 import { ProfileSheet } from './components/ProfileSheet.tsx';
 import { Tracker } from './components/Tracker.tsx';
-import { cleanAmount, mask, money, spreadWords, validAmount } from './format.ts';
+import { cleanAmount, mask, money, spreadWords, usdc, validAmount } from './format.ts';
 import { ensureKey, signMessage } from './keys.ts';
 import {
   countryName,
@@ -41,10 +41,16 @@ export function App() {
   const [editingPayee, setEditingPayee] = useState(() => !loadPayee(profile));
   const [approval, setApproval] = useState<ApproveState | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'edit' });
+  const [balance, setBalance] = useState<WalletBalance | null>(null);
 
   const destination = destinationFor(profile.country);
   const method = methodFor(profile);
   const wallet = useMemo(sandboxWallet, []);
+
+  const refreshBalance = () => {
+    if (!config?.sandbox) return;
+    void getWalletBalance(wallet).then(setBalance).catch(() => undefined);
+  };
 
   // What the app needs from the server, and the quantum-safe key made in the background.
   useEffect(() => {
@@ -52,6 +58,10 @@ export function App() {
     const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1200));
     idle(() => void ensureKey().catch(() => undefined));
   }, []);
+
+  useEffect(() => {
+    if (config?.sandbox) refreshBalance();
+  }, [config?.sandbox, wallet]);
 
   // Quotes load as you type: 300 ms after the last keystroke, cancelling the previous request.
   const request = useMemo(() => (validAmount(amount) ? toQuoteRequest(profile, amount) : null), [profile, amount]);
@@ -154,6 +164,7 @@ export function App() {
       markKeyRegistered(wallet);
       setApproval(null);
       setPhase({ kind: 'track', payout, providerName: ready.option.providerName, payeeLabel });
+      refreshBalance();
     } catch (error) {
       setApproval({ step: 'error', option: ready.option, message: error instanceof Error ? error.message : String(error) });
     }
@@ -180,7 +191,15 @@ export function App() {
         </button>
       </header>
 
-      {config?.sandbox && <p className="testmoney">Test money. Nothing real moves.</p>}
+      {config?.sandbox && (
+        <div className="wallet-card" aria-label="Your test wallet">
+          <div className="wallet-row">
+            <span className="label">Your test USDC balance</span>
+            <strong className="wallet-balance">{balance ? usdc(balance.balance) : '…'}</strong>
+          </div>
+          <p className="hint">Sandbox mode: test USDC is in your wallet already. Approving sends it to the provider.</p>
+        </div>
+      )}
       {configError && <p className="banner" role="alert">{configError}</p>}
 
       <main>
@@ -190,7 +209,11 @@ export function App() {
             providerName={phase.providerName}
             payeeLabel={phase.payeeLabel}
             sandbox={config?.sandbox ?? false}
-            onDone={() => setPhase({ kind: 'edit' })}
+            onSent={refreshBalance}
+            onDone={() => {
+              setPhase({ kind: 'edit' });
+              refreshBalance();
+            }}
           />
         ) : (
           <>
@@ -282,7 +305,11 @@ export function App() {
             <button className="primary cta" disabled={!canCashOut} onClick={() => selected && startCashout(selected)}>
               {ctaLabel}
             </button>
-            <p className="footnote">Your USDC goes from your wallet straight to the provider. BridgeKey never holds it.</p>
+            <p className="footnote">
+              {config?.sandbox
+                ? 'Sandbox: you approve, then your test USDC moves from your wallet to the provider. BridgeKey never holds it.'
+                : 'Your USDC goes from your wallet straight to the provider. BridgeKey never holds it.'}
+            </p>
           </>
         )}
       </main>

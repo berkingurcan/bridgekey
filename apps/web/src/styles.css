@@ -61,6 +61,11 @@ button, input, select { font: inherit; color: inherit; }
   border: 1px dashed rgba(242, 179, 61, 0.55); color: var(--amber);
   font-size: 14px; text-align: center;
 }
+.wallet-card { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--ink-raised); border: 1px solid #2a3a58; }
+.wallet-row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.wallet-balance { font-family: var(--display); font-size: 24px; color: #fff; font-variant-numeric: tabular-nums; }
+.send-box { margin-top: 14px; padding: 14px; border-radius: 12px; background: #fff8e8; border: 1px solid #f0dfad; display: grid; gap: 10px; }
+.send-box .hint { margin: 0; color: #5a4a1f; }
 .banner { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: #3a1d1f; color: #ffd9d6; font-size: 14px; }
 
 /* The slip */

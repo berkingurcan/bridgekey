@@ -95,6 +95,7 @@ function Body({ state, payeeLabel, onApprove, onAcceptNewRate, onClose }: Props 
         </svg>
         Signed on this device with a quantum-safe key. Your wallet pays only these terms.
       </p>
+      {quote.sandbox && <p className="hint">Test money: after you approve, you’ll send the test USDC from your wallet to the provider.</p>}
 
       <button className="primary" disabled={state.step !== 'ready'} onClick={onApprove}>
         {state.step === 'preparing' ? 'Getting your order ready…' : state.step === 'signing' ? 'Approving…' : 'Approve'}

@@ -12,6 +12,7 @@ export interface SandboxWalletSnapshot {
   keys: Array<[string, Uint8Array]>;
   usedNonces: string[];
   policies: Array<[string, GrantedPolicy]>;
+  funded: string[];
 }
 
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -30,23 +31,42 @@ export class SandboxWallet implements WalletGateway {
   private readonly keys = new Map<string, Uint8Array>();
   private readonly usedNonces = new Set<string>();
   private readonly policies = new Map<string, GrantedPolicy>();
+  private readonly funded = new Set<string>();
 
   constructor(
     private readonly ledger: SandboxLedger,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
+  /** Give a new wallet some starting test USDC (once). */
+  ensureFunded(asset: string, wallet: string, amount: bigint): bigint {
+    const key = `${asset}:${wallet}`;
+    if (!this.funded.has(key) && this.ledger.balance(asset, wallet) === 0n) {
+      this.ledger.mint(asset, wallet, amount);
+      this.funded.add(key);
+    } else {
+      this.funded.add(key);
+    }
+    return this.ledger.balance(asset, wallet);
+  }
+
+  balance(asset: string, wallet: string): bigint {
+    return this.ledger.balance(asset, wallet);
+  }
+
   snapshot(): SandboxWalletSnapshot {
-    return { keys: [...this.keys], usedNonces: [...this.usedNonces], policies: [...this.policies] };
+    return { keys: [...this.keys], usedNonces: [...this.usedNonces], policies: [...this.policies], funded: [...this.funded] };
   }
 
   restore(snapshot: SandboxWalletSnapshot): void {
     this.keys.clear();
     this.usedNonces.clear();
     this.policies.clear();
+    this.funded.clear();
     for (const [wallet, key] of snapshot.keys) this.keys.set(wallet, key);
     for (const nonce of snapshot.usedNonces) this.usedNonces.add(nonce);
     for (const [hash, granted] of snapshot.policies) this.policies.set(hash, granted);
+    for (const f of snapshot.funded ?? []) this.funded.add(f);
   }
 
   private nowSeconds(): bigint {
@@ -88,9 +108,10 @@ export class SandboxWallet implements WalletGateway {
     if (!limit) return refuse('AssetNotAllowed');
     if (request.amount <= 0n || request.amount > limit.perTransaction) return refuse('AmountOverLimit');
     if (limit.total !== null && granted.spent + request.amount > limit.total) return refuse('TotalOverLimit');
+    if (this.ledger.balance(request.asset, request.from) < request.amount) return refuse('InsufficientBalance');
 
     granted.spent += request.amount;
-    const deposit = this.ledger.record(request.asset, request.recipient, request.amount);
+    const deposit = this.ledger.record(request.asset, request.recipient, request.amount, request.from);
     return { txHash: deposit.txHash };
   }
 }

@@ -165,6 +165,14 @@ export function createApp(deps: AppDeps): Hono {
     }),
   );
 
+  /** TEST MONEY ONLY: show the user's test USDC balance and give them some to start. */
+  app.get('/wallet/:address/balance', (c) => {
+    const address = c.req.param('address');
+    if (deps.wallet?.mode !== 'sandbox' || !deps.usdcAsset) return c.json({ error: 'Not available' }, 404);
+    const balance = (deps.wallet as { ensureFunded?: (a: string, w: string, n: bigint) => bigint; balance?: (a: string, w: string) => bigint }).ensureFunded?.(deps.usdcAsset, address, 1_000_000_000n) ?? 0n;
+    return c.json({ address, asset: 'USDC', balance: formatAmount(balance, USDC_DECIMALS), balanceMinor: balance.toString() });
+  });
+
   app.post('/providers/search', async (c) => {
     const request = await c.req.json<EligibilityRequest>();
     return c.json(await deps.providers.search(request));
@@ -277,6 +285,7 @@ export function createApp(deps: AppDeps): Hono {
     try {
       const result = await deps.wallet.transfer({
         policyHash: payout.policyHash,
+        from: payout.allowance.wallet,
         asset: payout.allowance.asset,
         recipient: payout.deposit.address,
         amount: payout.allowance.maxAmount,
@@ -319,7 +328,10 @@ export function createApp(deps: AppDeps): Hono {
     payout.policyHash = policyHash;
     payout.record = transition(payout.record, 'ALLOWANCE_ACTIVE', undefined, now());
 
-    await execute(payout);
+    // Sandbox makes the send step visible: the user sends test USDC after approving.
+    if (deps.wallet?.mode !== 'sandbox') {
+      await execute(payout);
+    }
     return c.json(serializePayout(payout), refusedOr200(payout));
   });
 

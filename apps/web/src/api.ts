@@ -20,11 +20,19 @@ export interface Config {
   toleranceBps: number;
 }
 
+export interface WalletBalance {
+  address: string;
+  asset: string;
+  balance: string;
+  balanceMinor: string;
+}
+
 export interface Payout {
   id: string;
   status: PayoutStatus;
   history: PayoutStatus[];
   quote: OffRampQuote;
+  deposit?: { address: string; amount: string; asset: string; network: string; memo?: string };
   txHash?: string;
 }
 
@@ -75,9 +83,11 @@ const post = <T>(path: string, body: unknown, signal?: AbortSignal) =>
   });
 
 export const getConfig = () => call<Config>('/config');
+export const getWalletBalance = (address: string) => call<WalletBalance>(`/wallet/${encodeURIComponent(address)}/balance`);
 export const getQuotes = (request: QuoteRequest, signal?: AbortSignal) => post<QuotesResponse>('/quotes', request, signal);
 export const cashout = (body: { quoteRef: string; wallet: string; beneficiary: Record<string, string>; idempotencyKey: string }) =>
   post<CashoutResponse>('/cashout', body);
 export const approve = (payoutId: string, body: { signature: string; publicKey?: string }) =>
   post<Payout>(`/payouts/${payoutId}/approve`, body);
+export const executePayout = (payoutId: string) => post<Payout>(`/payouts/${payoutId}/execute`, {});
 export const getPayout = (payoutId: string) => call<Payout>(`/payouts/${payoutId}`);

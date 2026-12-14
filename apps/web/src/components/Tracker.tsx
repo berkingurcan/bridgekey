@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { PayoutState } from '@bridgekey/core';
-import { getPayout, type Payout } from '../api.ts';
-import { money, time } from '../format.ts';
+import { executePayout, getPayout, type Payout } from '../api.ts';
+import { money, time, usdc } from '../format.ts';
 
 const DONE: readonly PayoutState[] = ['COMPLETED', 'POLICY_REFUSED', 'QUOTE_EXPIRED', 'CRYPTO_NOT_RECEIVED', 'REFUNDED', 'KYC_REJECTED'];
 
@@ -21,12 +21,30 @@ interface Props {
   payeeLabel: string;
   sandbox: boolean;
   onDone: () => void;
+  onSent?: () => void;
 }
 
-export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone }: Props) {
+export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone, onSent }: Props) {
   const [payout, setPayout] = useState(initial);
   const [offline, setOffline] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   const state = payout.status.state;
+
+  async function sendNow() {
+    setSending(true);
+    setSendError(null);
+    try {
+      const next = await executePayout(payout.id);
+      setPayout(next);
+      if (next.status.state === 'POLICY_REFUSED') setSendError(next.status.detail ?? 'The wallet refused this payment.');
+      else onSent?.();
+    } catch (e) {
+      setSendError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSending(false);
+    }
+  }
 
   useEffect(() => {
     if (DONE.includes(state)) return;
@@ -93,6 +111,13 @@ export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone }: 
               );
             })}
           </ol>
+        )}
+        {sandbox && state === 'ALLOWANCE_ACTIVE' && payout.deposit && (
+          <div className="send-box">
+            <p className="hint"><b>Agent request:</b> send <b>{usdc(payout.deposit.amount)}</b> from your test wallet to the provider to continue.</p>
+            <button className="primary" disabled={sending} onClick={sendNow}>{sending ? 'Sending…' : `Send ${usdc(payout.deposit.amount)}`}</button>
+            {sendError && <p className="hint error" role="alert">{sendError}</p>}
+          </div>
         )}
         {offline && <p className="hint">Reconnecting…</p>}
       </div>

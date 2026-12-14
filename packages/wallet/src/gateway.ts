@@ -25,6 +25,8 @@ export class ApprovalError extends Error {
 
 export interface TransferRequest {
   policyHash: string;
+  /** Where the USDC comes from (the user's wallet). */
+  from: string;
   asset: string;
   recipient: string;
   /** Stroops. */

@@ -61,9 +61,11 @@ describe('SandboxWallet approvals', () => {
 describe('SandboxWallet payments', () => {
   it('pays the approved provider once, and nothing more', async () => {
     const { wallet, ledger, policy, signature } = setup();
+    const from = fixtureAllowance.wallet;
+    wallet.ensureFunded(fixtureAllowance.asset, from, 1_000_000_000n);
     const { policyHash } = await wallet.confirmApproval({ allowance: fixtureAllowance, policy, signature, publicKey: owner.publicKey });
     const pay = (recipient: string, amount: bigint) =>
-      wallet.transfer({ policyHash, asset: fixtureAllowance.asset, recipient, amount });
+      wallet.transfer({ policyHash, from, asset: fixtureAllowance.asset, recipient, amount });
 
     expect((await pay(StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 9)), 1n)).refused).toBe('RecipientNotAllowed');
     expect((await pay(fixtureAllowance.provider, fixtureAllowance.maxAmount + 1n)).refused).toBe('AmountOverLimit');
