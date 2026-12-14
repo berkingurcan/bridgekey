@@ -15,6 +15,16 @@ const PROBLEMS: Partial<Record<PayoutState, string>> = {
   KYC_REJECTED: 'The provider could not verify your identity, so nothing was sent.',
 };
 
+const REFUSAL_HINTS: Record<string, string> = {
+  InsufficientBalance: 'Your test wallet does not have enough test USDC.',
+  UnknownPolicy: 'Approval not found. Please start the cash-out again.',
+  PolicyNotActive: 'This approval is not active or has expired.',
+  RecipientNotAllowed: 'Recipient does not match the approved provider.',
+  AmountOverLimit: 'Amount is over the approved limit.',
+  TotalOverLimit: 'This approval was already used.',
+  AssetNotAllowed: 'Asset not allowed by this approval.',
+};
+
 interface Props {
   initial: Payout;
   providerName: string;
@@ -83,7 +93,10 @@ export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone, on
     { state: 'FIAT_PAYOUT_PENDING', label: `Paying out to ${payeeLabel}` },
     { state: 'COMPLETED', label: 'Paid' },
   ];
-  const problem = PROBLEMS[state];
+  const refusal = state === 'POLICY_REFUSED' ? (payout.status.detail ?? '') : '';
+  const problem = state === 'POLICY_REFUSED'
+    ? (REFUSAL_HINTS[refusal] ?? `Your wallet refused this payment (${refusal || 'unknown reason'}).`)
+    : PROBLEMS[state];
   const current = problem ? -1 : steps.findIndex((s) => !reachedAt(s.state));
   const amount = money(payout.quote.netPayout, payout.quote.outputCurrency);
 

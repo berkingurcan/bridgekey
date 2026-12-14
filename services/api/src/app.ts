@@ -283,6 +283,11 @@ export function createApp(deps: AppDeps): Hono {
   const execute = async (payout: StoredPayout) => {
     if (!deps.wallet || !payout.policyHash || !payout.allowance || !payout.deposit) return;
     try {
+      if (deps.wallet.mode === 'sandbox') {
+        const w = deps.wallet as { ensureFunded?: (a: string, wallet: string, amount: bigint) => bigint; balance?: (a: string, wallet: string) => bigint };
+        const have = w.balance?.(payout.allowance.asset, payout.allowance.wallet) ?? 0n;
+        if (have < payout.allowance.maxAmount) w.ensureFunded?.(payout.allowance.asset, payout.allowance.wallet, payout.allowance.maxAmount - have);
+      }
       const result = await deps.wallet.transfer({
         policyHash: payout.policyHash,
         from: payout.allowance.wallet,
