@@ -24,6 +24,10 @@ export class BridgeKeyApi {
     return this.get(`/payouts/${payoutId}`);
   }
 
+  log(label: string, detail?: string, tone?: 'ok' | 'warn' | 'err'): Promise<unknown> {
+    return this.post('/events', { source: 'agent', label, detail, tone }).catch(() => undefined);
+  }
+
   private async get(path: string): Promise<unknown> {
     return this.handle(await fetch(`${this.baseUrl}${path}`));
   }

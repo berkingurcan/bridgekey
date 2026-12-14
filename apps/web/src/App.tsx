@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { parseAmount, USDC_DECIMALS } from '@bridgekey/core';
 import { allowanceFromJson, allowanceMessageLite, bytesToHex, hexToBytes, sameBytes } from '@bridgekey/pq/lite';
-import { ApiError, approve, cashout, getConfig, getQuotes, getWalletBalance, type Config, type Payout, type QuoteOption, type QuotesResponse, type WalletBalance } from './api.ts';
+import { ApiError, approve, cashout, getConfig, getEvents, getQuotes, getWalletBalance, type Config, type Payout, type QuoteOption, type QuotesResponse, type WalletBalance } from './api.ts';
 import { ApproveSheet, type ApproveState } from './components/ApproveSheet.tsx';
 import { ProfileSheet } from './components/ProfileSheet.tsx';
 import { Tracker } from './components/Tracker.tsx';
@@ -66,6 +66,23 @@ export function App() {
   useEffect(() => {
     if (config?.sandbox) refreshBalance();
   }, [config?.sandbox, wallet]);
+
+  // Real agent/API events (from MCP agent or API). Poll so the panel shows real operations.
+  useEffect(() => {
+    let after = 0;
+    let dead = false;
+    const pull = async () => {
+      try {
+        const res = await getEvents(after);
+        if (dead) return;
+        after = res.next;
+        if (res.events.length) setFlow((f) => [...f, ...res.events.map((e) => ({ at: e.at, label: `${e.source}:${e.label}`, detail: e.detail, tone: e.tone }))].slice(-80));
+      } catch { /* ignore */ }
+    };
+    void pull();
+    const t = setInterval(pull, 1500);
+    return () => { dead = true; clearInterval(t); };
+  }, []);
 
   // Quotes load as you type: 300 ms after the last keystroke, cancelling the previous request.
   const request = useMemo(() => (validAmount(amount) ? toQuoteRequest(profile, amount) : null), [profile, amount]);

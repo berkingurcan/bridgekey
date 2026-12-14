@@ -91,3 +91,4 @@ export const approve = (payoutId: string, body: { signature: string; publicKey?:
   post<Payout>(`/payouts/${payoutId}/approve`, body);
 export const executePayout = (payoutId: string) => post<Payout>(`/payouts/${payoutId}/execute`, {});
 export const getPayout = (payoutId: string) => call<Payout>(`/payouts/${payoutId}`);
+export const getEvents = (after = 0) => call<{ events: Array<{ at: string; source: string; label: string; detail?: string; tone?: 'ok' | 'warn' | 'err' }>; next: number }>(`/events?after=${after}`);

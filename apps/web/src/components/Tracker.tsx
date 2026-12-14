@@ -137,11 +137,11 @@ export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone, on
             })}
           </ol>
         )}
-        {sandbox && state === 'ALLOWANCE_ACTIVE' && payout.deposit && (
+        {state === 'ALLOWANCE_ACTIVE' && payout.deposit && (
           <div className="send-box">
-            <p className="hint"><b>Agent request:</b> Send <b>{usdc(payout.deposit.amount)}</b> to this provider address (test USDC).</p>
+            <p className="hint"><b>Agent request:</b> Send <b>{usdc(payout.deposit.amount)}</b> to this provider deposit address.</p>
             <dl className="send-details">
-              <div><dt>From</dt><dd>Your test wallet</dd></div>
+              <div><dt>From</dt><dd>{sandbox ? 'Your test wallet' : 'Your Stellar wallet'}</dd></div>
               <div>
                 <dt>To</dt>
                 <dd className="mono">
@@ -152,10 +152,17 @@ export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone, on
                 </dd>
               </div>
               <div><dt>Amount</dt><dd>{usdc(payout.deposit.amount)}</dd></div>
+              <div><dt>Network</dt><dd>Stellar {sandbox ? '(sandbox)' : 'Testnet'}</dd></div>
               {payout.deposit.memo && <div><dt>Memo</dt><dd className="mono">{payout.deposit.memo}</dd></div>}
             </dl>
-            <button className="primary" disabled={sending} onClick={sendNow}>{sending ? 'Sending…' : `I sent it (simulate)`}</button>
-            <p className="hint">Sandbox: this button simulates the wallet transfer to the address above.</p>
+            {sandbox ? (
+              <>
+                <button className="primary" disabled={sending} onClick={sendNow}>{sending ? 'Sending…' : `I sent it (simulate)`}</button>
+                <p className="hint">Sandbox: this button simulates the wallet transfer to the address above.</p>
+              </>
+            ) : (
+              <p className="hint">Send USDC on Stellar Testnet to the address above from your wallet, then the agent/provider status will update.</p>
+            )}
             {sendError && <p className="hint error" role="alert">{sendError}</p>}
           </div>
         )}

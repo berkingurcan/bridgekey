@@ -58,7 +58,7 @@ const sandboxAddress = (byte: number, kind: 'contract' | 'account') =>
  * Cloudflare Worker (worker.ts). Pass a snapshot to pick up where a previous instance left off.
  */
 export function buildRuntime(env: RuntimeEnv, snapshot?: RuntimeSnapshot, now: () => Date = () => new Date()): Runtime {
-  const mode = env.BRIDGEKEY_MODE === 'testnet' ? 'testnet' : 'sandbox';
+  const mode = env.BRIDGEKEY_MODE === 'sandbox' ? 'sandbox' : 'testnet';
 
   const fx: FxSource | undefined =
     env.REFLECTOR_FX_CONTRACT && env.SIMULATION_SOURCE_ACCOUNT

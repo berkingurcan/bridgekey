@@ -23,10 +23,19 @@ export interface StoredPayout {
   txHash?: string;
 }
 
+export interface FlowEvent {
+  at: string;
+  source: 'api' | 'agent' | 'system';
+  label: string;
+  detail?: string;
+  tone?: 'ok' | 'warn' | 'err';
+}
+
 /** Plain data only (bigints, bytes, Dates are fine), so it survives structured clone and Durable Object storage. */
 export interface StoreSnapshot {
   quotes: StoredQuote[];
   payouts: StoredPayout[];
+  events?: FlowEvent[];
 }
 
 /** Quotes are only needed until shortly after they expire. */
@@ -40,6 +49,7 @@ export class MemoryStore {
   private readonly quotes = new Map<string, StoredQuote>();
   private readonly payouts = new Map<string, StoredPayout>();
   private readonly byIdempotencyKey = new Map<string, string>();
+  private events: FlowEvent[] = [];
 
   saveQuote(quote: OffRampQuote, request: QuoteRequest): StoredQuote {
     const stored = { ref: crypto.randomUUID(), quote, request };
@@ -66,6 +76,17 @@ export class MemoryStore {
     return this.payouts.get(id);
   }
 
+  log(event: Omit<FlowEvent, 'at'>): FlowEvent {
+    const full: FlowEvent = { at: new Date().toISOString(), ...event };
+    this.events.push(full);
+    if (this.events.length > 200) this.events = this.events.slice(-200);
+    return full;
+  }
+
+  listEvents(after = 0): { events: FlowEvent[]; next: number } {
+    return { events: this.events.slice(after), next: this.events.length };
+  }
+
   /** Drops quotes that expired more than an hour ago, so memory and snapshots stay small. */
   prune(now: Date): void {
     for (const [ref, stored] of this.quotes) {
@@ -75,13 +96,14 @@ export class MemoryStore {
 
   snapshot(now: Date = new Date()): StoreSnapshot {
     this.prune(now);
-    return { quotes: [...this.quotes.values()], payouts: [...this.payouts.values()] };
+    return { quotes: [...this.quotes.values()], payouts: [...this.payouts.values()], events: this.events.slice(-200) };
   }
 
   restore(snapshot: StoreSnapshot): void {
     this.quotes.clear();
     this.payouts.clear();
     this.byIdempotencyKey.clear();
+    this.events = snapshot.events ?? [];
     for (const quote of snapshot.quotes) this.quotes.set(quote.ref, quote);
     for (const payout of snapshot.payouts) this.savePayout(payout);
   }

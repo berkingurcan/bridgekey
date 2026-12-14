@@ -155,6 +155,17 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get('/health', (c) => c.json({ ok: true, providers: deps.providers.all().map((p) => p.id) }));
 
+  app.get('/events', (c) => {
+    const after = Number(c.req.query('after') || '0');
+    return c.json(store.listEvents(Number.isFinite(after) ? after : 0));
+  });
+
+  app.post('/events', async (c) => {
+    const body = await c.req.json<{ source?: 'api' | 'agent' | 'system'; label: string; detail?: string; tone?: 'ok' | 'warn' | 'err' }>();
+    if (!body?.label) return c.json({ error: 'label required' }, 400);
+    return c.json(store.log({ source: body.source ?? 'agent', label: body.label, detail: body.detail, tone: body.tone }), 201);
+  });
+
   /** What the web app needs to know before the first screen: test money or not, and the tolerance. */
   app.get('/config', (c) =>
     c.json({
@@ -181,6 +192,7 @@ export function createApp(deps: AppDeps): Hono {
   /** Quotes from every eligible provider, ranked by net payout. Live and indicative stay separate. */
   app.post('/quotes', async (c) => {
     const request = await c.req.json<QuoteRequest>();
+    store.log({ source: 'api', label: 'get_quotes', detail: `${request.inputAmount} USDC -> ${request.destination.country} ${request.destination.method}` });
     const search = await deps.providers.search(request);
     const failures: Array<{ providerId: string; error: string }> = [];
     const quotes: OffRampQuote[] = [];
@@ -197,8 +209,10 @@ export function createApp(deps: AppDeps): Hono {
     const ranked = rankQuotes(quotes);
     const withRef = (list: OffRampQuote[]) =>
       list.map((quote) => ({ ...store.saveQuote(quote, request), providerName: names[quote.providerId] ?? quote.providerId }));
+    const live = withRef(ranked.live);
+    store.log({ source: 'api', label: 'quotes_ready', detail: live[0] ? `${live.length} live, best ${live[0].providerName} ${live[0].quote.netPayout} ${live[0].quote.outputCurrency}` : 'no live quotes', tone: live[0] ? 'ok' : 'warn' });
     return c.json({
-      live: withRef(ranked.live),
+      live,
       indicative: withRef(ranked.indicative),
       ineligible: search.ineligible,
       failures,
@@ -243,6 +257,7 @@ export function createApp(deps: AppDeps): Hono {
       beneficiary: body.beneficiary,
       idempotencyKey: body.idempotencyKey,
     });
+    store.log({ source: 'api', label: 'request_approval', detail: `${quote.providerId} ${quote.inputAmount} USDC -> ${quote.netPayout} ${quote.outputCurrency}`, tone: 'ok' });
 
     const allowance: Allowance = {
       version: ALLOWANCE_VERSION,
@@ -297,10 +312,12 @@ export function createApp(deps: AppDeps): Hono {
       });
       if (result.refused) {
         payout.record = transition(payout.record, 'POLICY_REFUSED', result.refused, now());
+        store.log({ source: 'api', label: 'policy_refused', detail: result.refused, tone: 'err' });
         return;
       }
       payout.txHash = result.txHash;
       payout.record = transition(payout.record, 'CRYPTO_SENT', undefined, now());
+      store.log({ source: 'api', label: 'crypto_sent', detail: result.txHash, tone: 'ok' });
     } catch {
       // Network trouble: the allowance stays active and POST /payouts/:id/execute retries.
     }
@@ -332,6 +349,7 @@ export function createApp(deps: AppDeps): Hono {
     payout.allowanceHash = toHex(allowanceHash(payout.allowance));
     payout.policyHash = policyHash;
     payout.record = transition(payout.record, 'ALLOWANCE_ACTIVE', undefined, now());
+    store.log({ source: 'api', label: 'allowance_active', detail: payout.record.id.slice(0, 8), tone: 'ok' });
 
     // Sandbox makes the send step visible: the user sends test USDC after approving.
     if (deps.wallet?.mode !== 'sandbox') {
@@ -347,6 +365,8 @@ export function createApp(deps: AppDeps): Hono {
     if (payout.record.status.state !== 'ALLOWANCE_ACTIVE') return c.json(serializePayout(payout));
     if (!deps.wallet) throw new NotImplementedError('Wallet execution (no wallet configured)');
     await execute(payout);
+    const detail = payout.record.status.state as string;
+    store.log({ source: 'api', label: 'execute', detail, tone: detail === 'POLICY_REFUSED' ? 'err' : detail === 'CRYPTO_SENT' ? 'ok' : 'warn' });
     return c.json(serializePayout(payout), refusedOr200(payout));
   });
 
