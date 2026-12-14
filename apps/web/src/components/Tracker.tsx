@@ -75,9 +75,10 @@ export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone, on
   }, [payout.id, DONE.includes(state)]);
 
   const reachedAt = (s: PayoutState) => payout.history.find((h) => h.state === s)?.updatedAt;
+  const waitingForSend = sandbox && state === 'ALLOWANCE_ACTIVE';
   const steps: Array<{ state: PayoutState; label: string }> = [
     { state: 'ALLOWANCE_ACTIVE', label: 'Approved' },
-    { state: 'CRYPTO_SENT', label: 'USDC sent from your wallet' },
+    { state: 'CRYPTO_SENT', label: waitingForSend ? 'Send USDC to the provider' : 'USDC sent to the provider' },
     { state: 'CRYPTO_RECEIVED', label: `${providerName} received it` },
     { state: 'FIAT_PAYOUT_PENDING', label: `Paying out to ${payeeLabel}` },
     { state: 'COMPLETED', label: 'Paid' },
@@ -89,7 +90,7 @@ export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone, on
   return (
     <section className="slip tracker" aria-labelledby="tracker-title">
       <div className="slip-part">
-        <p className="label" id="tracker-title">{state === 'COMPLETED' ? 'Delivered' : problem ? 'Stopped' : 'On its way'}</p>
+        <p className="label" id="tracker-title">{state === 'COMPLETED' ? 'Delivered' : problem ? 'Stopped' : waitingForSend ? 'Action needed' : 'On its way'}</p>
         <p className="amount">{amount}</p>
         <p className="meta">to {payeeLabel}</p>
         {state === 'COMPLETED' && <div className="stamp" aria-hidden>Paid</div>}
