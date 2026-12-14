@@ -58,7 +58,7 @@ const sandboxAddress = (byte: number, kind: 'contract' | 'account') =>
  * Cloudflare Worker (worker.ts). Pass a snapshot to pick up where a previous instance left off.
  */
 export function buildRuntime(env: RuntimeEnv, snapshot?: RuntimeSnapshot, now: () => Date = () => new Date()): Runtime {
-  const mode = env.BRIDGEKEY_MODE === 'sandbox' ? 'sandbox' : 'testnet';
+  const mode = env.BRIDGEKEY_MODE === 'testnet' ? 'testnet' : 'sandbox';
 
   const fx: FxSource | undefined =
     env.REFLECTOR_FX_CONTRACT && env.SIMULATION_SOURCE_ACCOUNT
@@ -131,6 +131,9 @@ export function buildRuntime(env: RuntimeEnv, snapshot?: RuntimeSnapshot, now: (
       networkPassphrase: env.STELLAR_NETWORK_PASSPHRASE ?? 'Test SDF Network ; September 2015',
       allowanceVerifier: env.ALLOWANCE_VERIFIER_CONTRACT,
       agent: serviceAgent,
+      agentSecret: env.AGENT_SECRET_KEY,
+      horizonUrl: env.STELLAR_HORIZON_URL ?? 'https://horizon-testnet.stellar.org',
+      usdcIssuer: env.USDC_ISSUER,
     });
   }
 

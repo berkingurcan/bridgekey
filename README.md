@@ -302,7 +302,7 @@ Safety:
 
 ## Demo
 
-**Today, with test money** (`BRIDGEKEY_MODE=sandbox`, the default):
+**With test money** (`BRIDGEKEY_MODE=sandbox`):
 
 1. Open the app. Country and payout method are already set from the device. The best offer appears as you type.
 2. Enter a Pix key once and tap **Cash out**. The approve sheet lists the terms in plain words.
@@ -312,7 +312,7 @@ Safety:
 
 Measured in a headless browser on the sandbox: first quote in about 0.7 s, approve to "on its way" in under 0.1 s, a full returning cash-out in about 0.5 s.
 
-**On Testnet** (needs a reachable RPC and deployed contracts): the same screens, with the owner's passkey submitting `approve_and_grant` and Sumback paying the provider. The refusal cases (over the limit, unapproved provider, expired allowance) are already covered by the contract and sandbox-wallet tests.
+**On Testnet** (the default free configuration): the same screens, real ML-DSA verification, live Reflector FX, and a real Stellar payment when `AGENT_SECRET_KEY` is funded with testnet USDC. The owner's on-chain `approve_and_grant` passkey flow still needs a browser wallet integration. The refusal cases (over the limit, unapproved provider, expired allowance) are covered by the contract and sandbox-wallet tests.
 
 ---
 
@@ -343,7 +343,7 @@ wrangler.jsonc          Cloudflare Worker: web app + API in one deploy
 
 **Working today:** the whole cash-out in sandbox mode, end to end in the browser: eligibility, quotes as you type, one-call cash-out with automatic re-quote inside the tolerance, on-device ML-DSA signing with the what-you-see-is-what-you-sign check, real signature verification, policy-enforced payment, and the live tracker. Also: the `allowance-verifier` contract with `approve_and_grant` (16 tests), the Sumback policy encoder (tested against the contract), and the MCP tools. 63 TypeScript tests. Deploys to Cloudflare Workers as one Worker.
 
-**Stubbed, with TODOs:** Gaian and SEP-24/38 network calls, the Sumback adapter on Testnet (confirm the approval transaction, call `execute`), passkey sign-in with Smart Account Kit, WebAuthn PRF to unlock the ML-DSA key, and provider webhooks. See [docs/PLAN.md](docs/PLAN.md).
+**Stubbed, with TODOs:** Gaian and SEP-24/38 network calls, on-chain confirmation of the owner's `approve_and_grant` transaction, passkey sign-in with Smart Account Kit, WebAuthn PRF to unlock the ML-DSA key, and provider webhooks. See [docs/PLAN.md](docs/PLAN.md).
 
 ---
 
@@ -353,14 +353,38 @@ wrangler.jsonc          Cloudflare Worker: web app + API in one deploy
 
 ```sh
 npm install                 # npm 11+ (Node 24 ships it; otherwise: npx npm@11 install)
-cp .env.example .env        # fill in what you have; everything is optional for local dev
+cp .env.example .env        # testnet defaults are filled in; set AGENT_SECRET_KEY for real payments
 
 npm run check               # typecheck + TypeScript tests + contract tests
-npm run dev:api             # API on http://localhost:8787 (sandbox mode: test money)
+npm run dev:api             # API on http://localhost:8787 (testnet by default)
 npm run dev:web             # web app on http://localhost:5173
 ```
 
-The API starts in **sandbox mode** unless `BRIDGEKEY_MODE=testnet`: test-money provider and wallet, real ML-DSA verification, nothing on-chain. Without Reflector configured, it uses clearly labelled **DEV ONLY** placeholder rates.
+Copying `.env.example` gives you free Stellar Testnet with public RPC/Horizon, a deployed allowance verifier, Circle testnet USDC, and Reflector FX. With no env at all the API falls back to sandbox; you can also set `BRIDGEKEY_MODE=sandbox` explicitly. Without Reflector configured, the API uses clearly labelled **DEV ONLY** placeholder rates.
+
+### Free real-testnet infrastructure
+
+No AWS, GCP, Oracle, Fly, or paid database is required:
+
+- **Cloudflare Workers Free:** web app, API and Durable Object state in one Worker.
+- **Stellar Testnet:** public Soroban RPC and Horizon; Friendbot funds test accounts for free.
+- **Reflector Pulse:** public FX oracle, free read-only simulation.
+- **MCP agent:** runs locally on your machine and talks to the deployed Worker over HTTPS.
+
+Already deployed on Stellar Testnet:
+
+- Allowance verifier: `CDHD7A3XGZ7P66FJNILH3I42TQHXJEK4Y7JQJQPU55EMFEBGAJK74JKW`
+- Circle USDC SAC: `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`
+- Circle USDC issuer: `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`
+- Reflector FX oracle: `CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W`
+
+The agent signer was generated locally as `bridgekey-testnet-agent` and uploaded to Cloudflare as `AGENT_SECRET_KEY`:
+
+```text
+GCV5H5JIF76PWUQYKBCGL5NYXJMMUJCKCPQ5DTTS6DC4FGVLABSMI33K
+```
+
+Fund that address with testnet USDC from the [Circle faucet](https://faucet.circle.com). The provider deposit address must already have a USDC trustline. To recreate the signer, run `stellar keys generate bridgekey-testnet-agent --network testnet --fund`, then set `AGENT_SECRET_KEY` locally or with `npx wrangler secret put AGENT_SECRET_KEY`.
 
 ### Deploy to Cloudflare
 
@@ -372,7 +396,9 @@ npm run deploy              # builds the web app, then deploys to https://bridge
 npm run dev:cf              # optional: the same Worker locally, on http://localhost:8787
 ```
 
-It runs in sandbox mode (test money). Settings live in `wrangler.jsonc` under `vars`; add secrets with `npx wrangler secret put NAME`. The Workers Free plan allows 10 ms of CPU per request: warm requests fit (the heaviest, Approve, takes about 3 ms), but the first ones after a cold start can take about 20 ms and fail. The Workers Paid plan avoids that.
+Current deployment: `https://bridgekey.berkingurcan.workers.dev` (`/api/config` reports `walletMode: "testnet"`).
+
+It runs in testnet mode with the public contract IDs above. Public settings live in `wrangler.jsonc` under `vars`; add secrets with `npx wrangler secret put NAME` (at minimum `AGENT_SECRET_KEY` for real transfers). The Workers Free plan allows 10 ms of CPU per request: warm requests fit (the heaviest, Approve, takes about 3 ms), but the first ones after a cold start can take about 20 ms and fail. Set `BRIDGEKEY_MODE=sandbox` in `vars` if you need the demo to avoid that limit.
 
 ### Contract
 
@@ -393,7 +419,7 @@ claude mcp add bridgekey -- npx tsx packages/agent/src/main.ts   # Claude Code
 codex mcp add bridgekey -- npx tsx packages/agent/src/main.ts    # Codex
 ```
 
-Set `BRIDGEKEY_API_URL` and `BRIDGEKEY_WALLET` (Sumback wallet C...) in the agent's environment.
+Set `BRIDGEKEY_API_URL=https://bridgekey.berkingurcan.workers.dev/api` and `BRIDGEKEY_WALLET` (Sumback wallet C...) in the agent's environment. The MCP server logs real tool activity to `GET /api/events`, which the web app shows in the Agent Flow panel.
 
 ---
 

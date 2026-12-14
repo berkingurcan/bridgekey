@@ -198,13 +198,16 @@ describe('approve and pay (sandbox)', () => {
     ).json()) as { payout: Payout; approval: Approval };
   }
 
-  it('one signature approves and pays; the tracker then walks every stage', async () => {
+  it('one signature approves, the send pays, then the tracker walks every stage', async () => {
     const env = setup();
     const { payout, approval } = await cashout(env);
     expect(approval.summary.sandbox).toBe(true);
     const signature = toHex(signAllowance(parseAllowance(approval.allowance), owner.secretKey));
 
-    const res = await env.post(`/payouts/${payout.id}/approve`, { signature, publicKey: toHex(owner.publicKey) });
+    const approved = await env.post(`/payouts/${payout.id}/approve`, { signature, publicKey: toHex(owner.publicKey) });
+    expect(approved.status).toBe(200);
+    expect(((await approved.json()) as Payout).status.state).toBe('ALLOWANCE_ACTIVE');
+    const res = await env.post(`/payouts/${payout.id}/execute`, {});
     const paid = (await res.json()) as Payout;
     expect(res.status).toBe(200);
     expect(paid.status.state).toBe('CRYPTO_SENT');
@@ -228,9 +231,10 @@ describe('approve and pay (sandbox)', () => {
       publicKey: toHex(owner.publicKey),
     });
     const second = await cashout(env);
-    const res = await env.post(`/payouts/${second.payout.id}/approve`, {
+    await env.post(`/payouts/${second.payout.id}/approve`, {
       signature: toHex(signAllowance(parseAllowance(second.approval.allowance), owner.secretKey)),
     });
+    const res = await env.post(`/payouts/${second.payout.id}/execute`, {});
     expect(((await res.json()) as Payout).status.state).toBe('CRYPTO_SENT');
   });
 

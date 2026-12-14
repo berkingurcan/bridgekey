@@ -38,15 +38,12 @@ export class SandboxWallet implements WalletGateway {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  /** Give a new wallet some starting test USDC (once). */
+  /** Top up a sandbox wallet with test USDC up to the requested amount. */
   ensureFunded(asset: string, wallet: string, amount: bigint): bigint {
     const key = `${asset}:${wallet}`;
-    if (!this.funded.has(key) && this.ledger.balance(asset, wallet) === 0n) {
-      this.ledger.mint(asset, wallet, amount);
-      this.funded.add(key);
-    } else {
-      this.funded.add(key);
-    }
+    const have = this.ledger.balance(asset, wallet);
+    if (have < amount) this.ledger.mint(asset, wallet, amount - have);
+    this.funded.add(key);
     return this.ledger.balance(asset, wallet);
   }
 

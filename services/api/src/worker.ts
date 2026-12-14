@@ -67,7 +67,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
       url.pathname = url.pathname.slice('/api'.length) || '/';
-      const instance = env.STATE.get(env.STATE.idFromName('bridgekey'));
+      const instance = env.STATE.get(env.STATE.idFromName('bridgekey-testnet'));
       return instance.fetch(new Request(url, request));
     }
     return env.ASSETS.fetch(request);

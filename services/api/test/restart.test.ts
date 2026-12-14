@@ -45,7 +45,9 @@ describe('state survives a restart (as when Cloudflare recycles the Durable Obje
 
     const signature = toHex(signAllowance(allowanceFromJson(a.body.approval.allowance), owner.secretKey));
     const approved = await call<Payout>(rt, `/payouts/${a.body.payout.id}/approve`, { signature, publicKey: toHex(owner.publicKey) });
-    expect(approved.body.status.state).toBe('CRYPTO_SENT');
+    expect(approved.body.status.state).toBe('ALLOWANCE_ACTIVE');
+    const sent = await call<Payout>(rt, `/payouts/${a.body.payout.id}/execute`, {});
+    expect(sent.body.status.state).toBe('CRYPTO_SENT');
 
     rt = restart(rt, now);
     tick(10_000);
@@ -56,7 +58,8 @@ describe('state survives a restart (as when Cloudflare recycles the Durable Obje
     expect(b.status).toBe(201);
     rt = restart(rt, now);
     const signatureB = toHex(signAllowance(allowanceFromJson(b.body.approval.allowance), owner.secretKey));
-    expect((await call<Payout>(rt, `/payouts/${b.body.payout.id}/approve`, { signature: signatureB })).body.status.state).toBe('CRYPTO_SENT');
+    await call<Payout>(rt, `/payouts/${b.body.payout.id}/approve`, { signature: signatureB });
+    expect((await call<Payout>(rt, `/payouts/${b.body.payout.id}/execute`, {})).body.status.state).toBe('CRYPTO_SENT');
 
     // The same idempotency key still returns the same payout.
     const again = await call<Cashout>(rt, '/cashout', { quoteRef: first.ref, wallet: WALLET, beneficiary: {}, idempotencyKey: 'a' });
