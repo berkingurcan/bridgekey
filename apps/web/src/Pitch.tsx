@@ -48,15 +48,15 @@ const slides = [
   {
     kicker: 'Technical details',
     title: 'Built on Stellar + policy wallet',
-    body: 'Deterministic quotes. On-chain limits. Pluggable providers.',
+    body: 'The agent runs the flow. Code + wallet enforce the rules.',
     visual: (
       <ul className="tech-list">
-        <li><b>Web:</b> React + Vite, single cash-out flow</li>
-        <li><b>Agent:</b> MCP tools (find_providers, get_quotes, request_approval, check_status)</li>
-        <li><b>Core:</b> eligibility + quote engine (net payout, spread/fees) — numbers in code</li>
-        <li><b>On-chain:</b> Soroban policy wallet (limits, approved recipient, expiry, freeze)</li>
-        <li><b>Approval:</b> ML-DSA-65 (post-quantum) allowance signing</li>
-        <li><b>Providers:</b> Gaian / SEP-24-38 / sandbox adapters; Stellar Testnet USDC</li>
+        <li><b>Agent (MCP):</b> runs in an MCP host (Claude/Codex) via BridgeKey tools: find_providers → get_quotes → request_approval → check_status.</li>
+        <li><b>Where it acts:</b> calls the BridgeKey API; the API picks eligible providers, computes net payout, creates the order, and tracks status.</li>
+        <li><b>Core (deterministic):</b> eligibility + quote math (fees/spread/net) in code, not the model.</li>
+        <li><b>On-chain guard:</b> Soroban policy wallet pays only the approved recipient/amount/expiry (limits enforced on-chain).</li>
+        <li><b>Approval:</b> ML-DSA-65 (post-quantum) allowance signed on device.</li>
+        <li><b>Rails:</b> Stellar Testnet USDC + pluggable providers (Gaian / SEP-24-38 / sandbox).</li>
       </ul>
     ),
   },

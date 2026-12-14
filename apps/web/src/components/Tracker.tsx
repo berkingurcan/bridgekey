@@ -29,6 +29,7 @@ export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone, on
   const [offline, setOffline] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const state = payout.status.state;
 
   async function sendNow() {
@@ -114,8 +115,23 @@ export function Tracker({ initial, providerName, payeeLabel, sandbox, onDone, on
         )}
         {sandbox && state === 'ALLOWANCE_ACTIVE' && payout.deposit && (
           <div className="send-box">
-            <p className="hint"><b>Agent request:</b> send <b>{usdc(payout.deposit.amount)}</b> from your test wallet to the provider to continue.</p>
-            <button className="primary" disabled={sending} onClick={sendNow}>{sending ? 'Sending…' : `Send ${usdc(payout.deposit.amount)}`}</button>
+            <p className="hint"><b>Agent request:</b> Send <b>{usdc(payout.deposit.amount)}</b> to this provider address (test USDC).</p>
+            <dl className="send-details">
+              <div><dt>From</dt><dd>Your test wallet</dd></div>
+              <div>
+                <dt>To</dt>
+                <dd className="mono">
+                  {payout.deposit.address}{' '}
+                  <button className="link" onClick={async () => { await navigator.clipboard.writeText(payout.deposit!.address); setCopied(true); setTimeout(() => setCopied(false), 1200); }}>
+                    {copied ? 'Copied' : 'Copy'}
+                  </button>
+                </dd>
+              </div>
+              <div><dt>Amount</dt><dd>{usdc(payout.deposit.amount)}</dd></div>
+              {payout.deposit.memo && <div><dt>Memo</dt><dd className="mono">{payout.deposit.memo}</dd></div>}
+            </dl>
+            <button className="primary" disabled={sending} onClick={sendNow}>{sending ? 'Sending…' : `I sent it (simulate)`}</button>
+            <p className="hint">Sandbox: this button simulates the wallet transfer to the address above.</p>
             {sendError && <p className="hint error" role="alert">{sendError}</p>}
           </div>
         )}
