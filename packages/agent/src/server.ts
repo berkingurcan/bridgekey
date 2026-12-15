@@ -40,6 +40,11 @@ function toApiRequest(args: RequestArgs) {
 }
 
 const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const think = async (min = 700, max = 1600) => {
+  if (process.env.BRIDGEKEY_AGENT_FAST === '1') return;
+  await sleep(min + Math.floor(Math.random() * Math.max(0, max - min)));
+};
 
 const tool = <Args>(work: (args: Args) => Promise<unknown>) => async (args: Args) => {
   try {
@@ -62,7 +67,13 @@ export function createAgentServer(api: BridgeKeyApi, config: AgentConfig): McpSe
     description: 'Lists off-ramp providers the user can actually use for this payout, and why the others are ruled out. Read-only.',
     inputSchema: request,
     annotations: { readOnlyHint: true },
-  }, tool(async (args: RequestArgs) => { await api.log('agent.find_providers', `${args.amount} USDC ${args.country}/${args.method}`); return api.findProviders(toApiRequest(args)); }));
+  }, tool(async (args: RequestArgs) => {
+    await api.log('agent.find_providers', `${args.amount} USDC ${args.country}/${args.method}`);
+    await think(900, 1600);
+    const out = await api.findProviders(toApiRequest(args));
+    await api.log('agent.find_providers.done', 'eligibility checked', 'ok');
+    return out;
+  }));
 
   server.registerTool('get_quotes', {
     title: 'Compare quotes',
@@ -70,7 +81,13 @@ export function createAgentServer(api: BridgeKeyApi, config: AgentConfig): McpSe
       + '`indicative` ones are estimates and cannot be executed. Each has a `ref` to use with request_approval. Read-only.',
     inputSchema: request,
     annotations: { readOnlyHint: true, openWorldHint: true },
-  }, tool(async (args: RequestArgs) => { await api.log('agent.get_quotes', `${args.amount} USDC ${args.country}/${args.method}`); return api.getQuotes(toApiRequest(args)); }));
+  }, tool(async (args: RequestArgs) => {
+    await api.log('agent.get_quotes', `${args.amount} USDC ${args.country}/${args.method}`);
+    await think(1200, 2200);
+    const out = await api.getQuotes(toApiRequest(args)) as { live?: unknown[]; indicative?: unknown[] };
+    await api.log('agent.get_quotes.done', `${out.live?.length ?? 0} live, ${out.indicative?.length ?? 0} indicative`, 'ok');
+    return out;
+  }));
 
   server.registerTool('request_approval', {
     title: 'Ask the owner to approve',
@@ -84,6 +101,7 @@ export function createAgentServer(api: BridgeKeyApi, config: AgentConfig): McpSe
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   }, tool(async ({ quoteRef, beneficiary }: { quoteRef: string; beneficiary: Record<string, string> }) => {
     await api.log('agent.request_approval', `quote ${quoteRef.slice(0, 8)}`);
+    await think(900, 1600);
     const result = (await api.cashout(quoteRef, config.wallet, beneficiary, randomUUID())) as {
       payout: { id: string };
       approval: { summary: unknown };
@@ -99,14 +117,22 @@ export function createAgentServer(api: BridgeKeyApi, config: AgentConfig): McpSe
       + 'The wallet only pays inside the approved allowance and refuses anything else; safe to repeat.',
     inputSchema: { payoutId: z.string() },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-  }, tool(async ({ payoutId }: { payoutId: string }) => { await api.log('agent.retry_payment', payoutId.slice(0, 8)); return api.retry(payoutId); }));
+  }, tool(async ({ payoutId }: { payoutId: string }) => {
+    await api.log('agent.retry_payment', payoutId.slice(0, 8));
+    await think(700, 1300);
+    return api.retry(payoutId);
+  }));
 
   server.registerTool('check_status', {
     title: 'Check payout status',
     description: 'Where a payout stands in its lifecycle, with its history. Read-only.',
     inputSchema: { payoutId: z.string() },
     annotations: { readOnlyHint: true },
-  }, tool(async ({ payoutId }: { payoutId: string }) => { await api.log('agent.check_status', payoutId.slice(0, 8)); return api.status(payoutId); }));
+  }, tool(async ({ payoutId }: { payoutId: string }) => {
+    await api.log('agent.check_status', payoutId.slice(0, 8));
+    await think(500, 1000);
+    return api.status(payoutId);
+  }));
 
   return server;
 }
