@@ -34,6 +34,37 @@ const slides = [
     ),
   },
   {
+    kicker: 'Dev agent flow',
+    title: 'See the agent work.',
+    body: 'Every MCP tool call streams live into the app. No black box, just a visible trail from quote to payout.',
+    visual: (
+      <div className="pitch-flow">
+        <ol className="flow-log">
+          <li className="flow-log-item ok">
+            <div className="flow-log-top"><span className="flow-log-label">find_providers</span><time>3 eligible</time></div>
+            <div className="flow-log-detail">Stellar USDC → BRL by Pix</div>
+          </li>
+          <li className="flow-log-item ok">
+            <div className="flow-log-top"><span className="flow-log-label">get_quotes</span><time>0.7s</time></div>
+            <div className="flow-log-detail">ranked by net payout, not headline rate</div>
+          </li>
+          <li className="flow-log-item">
+            <div className="flow-log-top"><span className="flow-log-label">request_approval</span><time>pending</time></div>
+            <div className="flow-log-detail">provider · max amount · minimum net · expiry</div>
+          </li>
+          <li className="flow-log-item ok">
+            <div className="flow-log-top"><span className="flow-log-label">allowance_active</span><time>ok</time></div>
+            <div className="flow-log-detail">ML-DSA-65 allowance verified, payment released</div>
+          </li>
+          <li className="flow-log-item ok">
+            <div className="flow-log-top"><span className="flow-log-label">check_status</span><time>COMPLETED</time></div>
+            <div className="flow-log-detail">tracked all the way to the payout</div>
+          </li>
+        </ol>
+      </div>
+    ),
+  },
+  {
     kicker: 'Trust',
     title: 'You set the limits.',
     body: 'The agent proposes. The wallet only pays what you approved.',
@@ -48,22 +79,23 @@ const slides = [
   {
     kicker: 'Technical details',
     title: 'Built on Stellar + policy wallet',
-    body: 'The agent runs the flow. Code + wallet enforce the rules.',
+    body: 'Agent tools, deterministic quotes, on-chain limits — on infrastructure that costs nothing to run.',
     visual: (
       <ul className="tech-list">
-        <li><b>Agent (MCP):</b> runs in an MCP host (Claude/Codex) via BridgeKey tools: find_providers → get_quotes → request_approval → check_status.</li>
-        <li><b>Where it acts:</b> calls the BridgeKey API; the API picks eligible providers, computes net payout, creates the order, and tracks status.</li>
+        <li><b>Agent (MCP):</b> runs in Claude/Codex via find_providers → get_quotes → request_approval → check_status; every call is streamed live to the app's dev panel.</li>
+        <li><b>Where it acts:</b> a BridgeKey API on a Cloudflare Worker picks eligible providers, computes net payout, creates the order and tracks status.</li>
         <li><b>Core (deterministic):</b> eligibility + quote math (fees/spread/net) in code, not the model.</li>
-        <li><b>On-chain guard:</b> Soroban policy wallet pays only the approved recipient/amount/expiry (limits enforced on-chain).</li>
+        <li><b>On-chain guard:</b> Soroban policy wallet pays only the approved recipient/amount/expiry.</li>
         <li><b>Approval:</b> ML-DSA-65 (post-quantum) allowance signed on device.</li>
         <li><b>Rails:</b> Stellar Testnet USDC + pluggable providers (Gaian / SEP-24-38 / sandbox).</li>
+        <li><b>Free to run:</b> Workers Free (app + API + Durable Object), public Testnet RPC/Horizon + Friendbot, and Reflector Pulse FX. The live demo runs in sandbox mode with test money so the full flow is clickable.</li>
       </ul>
     ),
   },
   {
     kicker: 'Build Your Bridge',
     title: 'BridgeKey',
-    body: 'Stellar Testnet MVP · not audited · not financial advice.',
+    body: 'Free-to-run Stellar Testnet MVP · sandbox demo with test money · not audited · not financial advice.',
     visual: <a className="primary pitch-cta" href="/">Open the app</a>,
   },
 ];

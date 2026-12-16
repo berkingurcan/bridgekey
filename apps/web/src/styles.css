@@ -268,6 +268,8 @@ dialog.sheet[open] { animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .flow { display: grid; gap: 12px; width: min(100%, 420px); }
 .flow-step { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; background: #0f192b; border: 1px solid #344867; font-size: 17px; }
 .flow-step b { width: 30px; height: 30px; border-radius: 50%; background: var(--amber); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; font-family: var(--display); flex: none; }
+.pitch-flow { width: min(100%, 440px); }
+.pitch-flow .flow-log { max-height: none; margin: 0; }
 .tech-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: min(100%, 520px); }
 .tech-list li { padding: 12px 14px; border-radius: 12px; background: #0f192b; border: 1px solid #344867; font-size: 15px; line-height: 1.45; color: var(--on-ink-muted); }
 .tech-list b { color: var(--on-ink); }
