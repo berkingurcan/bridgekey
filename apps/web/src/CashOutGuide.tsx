@@ -20,6 +20,19 @@ const walletOptions = [
 const phpDecimals = currencyDecimals('PHP');
 const usdcScale = 10n ** BigInt(USDC_DECIMALS);
 
+export function PhilippinesCashOutRoute() {
+  return (
+    <div className="guide-route">
+      <h2>Your cash-out route</h2>
+      <dl>
+        <div><dt>From</dt><dd>USDC <span>Stellar mainnet · via LOBSTR</span></dd></div>
+        <div><dt>To</dt><dd>Philippine pesos <span>Cash pickup · via MoneyGram</span></dd></div>
+      </dl>
+      <a href={links.coverage}>Check LOBSTR’s country coverage <span aria-hidden="true">↗</span></a>
+    </div>
+  );
+}
+
 export function CashOutGuide() {
   const [walletLocation, setWalletLocation] = useState<(typeof walletOptions)[number]['value']>();
 
@@ -43,14 +56,7 @@ export function CashOutGuide() {
             <a className="guide-button" href="#prepare">Check what you need <span aria-hidden="true">↓</span></a>
           </div>
 
-          <div className="guide-route">
-            <h2>Your cash-out route</h2>
-            <dl>
-              <div><dt>From</dt><dd>USDC <span>Stellar mainnet · via LOBSTR</span></dd></div>
-              <div><dt>To</dt><dd>Philippine pesos <span>Cash pickup · via MoneyGram</span></dd></div>
-            </dl>
-            <a href={links.coverage}>Check LOBSTR’s country coverage <span aria-hidden="true">↗</span></a>
-          </div>
+          <PhilippinesCashOutRoute />
         </section>
 
         <div className="guide-instructions" id="prepare">

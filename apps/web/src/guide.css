@@ -1,10 +1,13 @@
-.guide {
+.guide, .guide-pitch {
   --guide-night: #0c1c23;
   --guide-ink: #192725;
   --guide-muted: #50605a;
   --guide-edge: #d8ddd3;
   --guide-paper: #fbfcf7;
   --guide-accent: #e2efb3;
+}
+
+.guide {
   background: #f2f4eb;
   color: var(--guide-ink);
   color-scheme: light;
@@ -76,14 +79,14 @@
 .guide button.guide-button-outline:hover { background: var(--guide-accent); }
 
 .guide-route { padding: clamp(20px, 3vw, 32px); border: 1px solid #416054; border-radius: 12px; background: #142a2b; }
-.guide-route h2 { font-size: 19px; }
+.guide-route h2 { margin: 0; font: 700 19px/1.15 var(--display); letter-spacing: -0.03em; }
 .guide-route dl { margin: 20px 0; color: #a9c4b9; }
 .guide-route dl > div { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; padding: 14px 0; border-top: 1px solid #38554e; }
 .guide-route dl > div:last-child { border-bottom: 1px solid #38554e; }
 .guide-route dt { padding-top: 3px; font-size: 13px; }
 .guide-route dd { margin: 0; color: #f6f8ed; font: 700 20px/1.3 var(--display); }
 .guide-route dd span { display: block; margin-top: 4px; color: #b8cbc2; font: 400 13px/1.4 var(--body); }
-.guide-route a { color: var(--guide-accent); font-size: 13px; }
+.guide-route a { color: var(--guide-accent); font-size: 13px; text-underline-offset: 0.24em; }
 
 .guide-instructions { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr); align-items: start; gap: 20px; margin-top: 20px; }
 .guide-card { padding: clamp(20px, 3vw, 34px); border: 1px solid var(--guide-edge); border-radius: 16px; background: var(--guide-paper); }

@@ -7,7 +7,7 @@ npm install
 npm run dev:web
 ```
 
-Open `http://localhost:5173/`. The guide and calculator run in the browser without API credentials or a local API server. The original prototype is at `/sandbox` and its pitch is at `/sandbox/pitch`. The old `/pitch` URL opens the new guide.
+Open `http://localhost:5173/`. The guide and calculator run in the browser without API credentials or a local API server. The guide’s pitch deck is at `/pitch`. The original prototype is at `/sandbox` and its pitch is at `/sandbox/pitch`.
 
 For the first real-world pilot, use one completed withdrawal to compare the total USDC debited in LOBSTR and the PHP collected on the MoneyGram receipt. The calculator uses amounts entered by the user. The receipt can stay with them.
 
