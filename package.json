@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "An AI agent that cashes out Stellar USDC at the best local provider you are eligible for, inside limits you set.",
+  "description": "A guide to cashing out Stellar USDC in the Philippines through LOBSTR and MoneyGram.",
   "workspaces": [
     "packages/*",
     "services/*",

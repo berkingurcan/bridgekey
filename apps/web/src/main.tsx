@@ -1,10 +1,19 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App.tsx';
-import { Pitch } from './Pitch.tsx';
+import { CashOutGuide } from './CashOutGuide.tsx';
 import './styles.css';
 
 const path = window.location.pathname.replace(/\/$/, '') || '/';
-const page = path === '/pitch' ? <Pitch /> : <App />;
+const sandboxApp = path === '/sandbox' || path.startsWith('/approve/');
+const sandboxPitch = path === '/sandbox/pitch';
+const LegacyPage = sandboxPitch
+  ? lazy(() => import('./Pitch.tsx').then(({ Pitch }) => ({ default: Pitch })))
+  : lazy(() => import('./App.tsx').then(({ App }) => ({ default: App })));
 
-createRoot(document.getElementById('root')!).render(<StrictMode>{page}</StrictMode>);
+if (sandboxApp || sandboxPitch) document.title = 'BridgeKey | Sandbox prototype';
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    {sandboxApp || sandboxPitch ? <Suspense><LegacyPage /></Suspense> : <CashOutGuide />}
+  </StrictMode>,
+);

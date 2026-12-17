@@ -1,0 +1,124 @@
+.guide {
+  --guide-night: #0c1c23;
+  --guide-ink: #192725;
+  --guide-muted: #50605a;
+  --guide-edge: #d8ddd3;
+  --guide-paper: #fbfcf7;
+  --guide-accent: #e2efb3;
+  background: #f2f4eb;
+  color: var(--guide-ink);
+  color-scheme: light;
+  min-height: 100dvh;
+}
+
+.guide :focus-visible { outline-color: #567132; outline-offset: 4px; }
+.guide a { color: inherit; text-underline-offset: 0.24em; }
+.guide p { margin: 0; }
+.guide h2, .guide h3 { font-family: var(--display); }
+.guide h2 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -0.03em; }
+.guide h3 { margin: 0 0 4px; font-size: 19px; line-height: 1.3; }
+.guide [id] { scroll-margin-top: 18px; }
+
+.guide-header, .guide main, .guide-footer {
+  width: min(1160px, calc(100% - 64px));
+  margin-inline: auto;
+}
+
+.guide-header, .guide-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 24px; }
+.guide-header { padding: 22px 0; }
+.guide-header nav, .guide-footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.guide-header nav a { text-decoration: none; font-weight: 600; font-size: 14px; }
+.guide-header nav a:hover { text-decoration: underline; }
+.guide-brand { font: 700 26px/1.15 var(--display); letter-spacing: -0.06em; text-decoration: none; }
+.guide-skip { position: absolute; top: 8px; left: 8px; z-index: 1; padding: 12px; background: var(--guide-paper); transform: translateY(-150%); }
+.guide-skip:focus { transform: translateY(0); }
+
+.guide-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
+  align-items: center;
+  gap: clamp(28px, 5vw, 70px);
+  padding: clamp(28px, 6vw, 76px);
+  background: var(--guide-night);
+  color: #f6f8ed;
+  border-radius: 22px;
+}
+
+.guide-hero :focus-visible { outline-color: var(--guide-accent); }
+.guide-intro .guide-kicker { margin-bottom: 20px; color: var(--guide-accent); font-size: 14px; font-weight: 600; }
+.guide-intro h1 {
+  margin: 0 0 20px;
+  max-width: 10ch;
+  font: 700 clamp(42px, 6.4vw, 82px)/0.98 var(--display);
+  letter-spacing: -0.05em;
+  word-spacing: 0.02em;
+  text-wrap: balance;
+}
+.guide-intro > p:not(.guide-kicker) { max-width: 36ch; margin-bottom: 26px; color: #c6d2ca; font-size: 17px; }
+
+.guide a.guide-button, .guide button.guide-button {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 15px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--guide-accent);
+  color: #18251a;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.guide .guide-button:hover { background: #eff7d3; }
+.guide button.guide-button-outline { border-color: #a9b79c; background: var(--guide-paper); }
+.guide button.guide-button-outline:hover { background: var(--guide-accent); }
+
+.guide-route { padding: clamp(20px, 3vw, 32px); border: 1px solid #416054; border-radius: 12px; background: #142a2b; }
+.guide-route h2 { font-size: 19px; }
+.guide-route dl { margin: 20px 0; color: #a9c4b9; }
+.guide-route dl > div { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; padding: 14px 0; border-top: 1px solid #38554e; }
+.guide-route dl > div:last-child { border-bottom: 1px solid #38554e; }
+.guide-route dt { padding-top: 3px; font-size: 13px; }
+.guide-route dd { margin: 0; color: #f6f8ed; font: 700 20px/1.3 var(--display); }
+.guide-route dd span { display: block; margin-top: 4px; color: #b8cbc2; font: 400 13px/1.4 var(--body); }
+.guide-route a { color: var(--guide-accent); font-size: 13px; }
+
+.guide-instructions { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr); align-items: start; gap: 20px; margin-top: 20px; }
+.guide-card { padding: clamp(20px, 3vw, 34px); border: 1px solid var(--guide-edge); border-radius: 16px; background: var(--guide-paper); }
+.guide-card p { color: var(--guide-muted); font-size: 15px; }
+.guide-prep fieldset { min-inline-size: 0; margin: 22px 0 0; padding: 0; border: 0; }
+.guide-prep legend { padding: 0; margin-bottom: 10px; font-weight: 600; }
+.guide-option { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 11px; margin-bottom: 6px; border: 1px solid var(--guide-edge); border-radius: 8px; cursor: pointer; }
+.guide-option:has(:checked) { border-color: #8f9e78; background: #eff3e3; }
+.guide-option input { flex: none; margin: 0; accent-color: #4f6932; }
+.guide-wallet-advice { margin-top: 12px; }
+.guide-prep .guide-id { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--guide-edge); }
+
+.guide-steps ol { margin: 22px 0; padding-left: 28px; }
+.guide-steps li { padding-left: 8px; }
+.guide-steps li + li { margin-top: 18px; }
+.guide-steps li::marker { color: #4f6932; font: 700 18px var(--display); }
+.guide-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; font-size: 14px; }
+
+.guide-receipt { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr); gap: 20px 26px; margin-top: 20px; }
+.guide-receipt h2 + p { max-width: 39ch; margin-top: 8px; }
+.guide-amounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin-bottom: 12px; }
+.guide-amounts label { font-size: 14px; font-weight: 600; }
+.guide-amounts input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 10px; border: 1px solid #a0ac98; border-radius: 8px; background: #fff; font-weight: 400; }
+.guide-result p { margin-top: 10px; overflow-wrap: anywhere; }
+.guide-result strong { color: var(--guide-ink); font-variant-numeric: tabular-nums; }
+.guide-result .guide-error { color: #a42b22; }
+.guide-footer { padding: 22px 0 32px; color: var(--guide-muted); font-size: 13px; }
+
+@media (max-width: 760px) {
+  .guide-header, .guide main, .guide-footer { width: calc(100% - 32px); }
+  .guide-hero, .guide-instructions, .guide-receipt { grid-template-columns: minmax(0, 1fr); }
+  .guide-hero { border-radius: 16px; }
+  .guide-intro h1 { max-width: 13ch; }
+}
+
+@media (max-width: 340px) {
+  .guide-amounts { grid-template-columns: minmax(0, 1fr); }
+}

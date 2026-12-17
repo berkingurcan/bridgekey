@@ -96,7 +96,7 @@ const slides = [
     kicker: 'Build Your Bridge',
     title: 'BridgeKey',
     body: 'Free-to-run Stellar Testnet MVP · sandbox demo with test money · not audited · not financial advice.',
-    visual: <a className="primary pitch-cta" href="/">Open the app</a>,
+    visual: <a className="primary pitch-cta" href="/sandbox">Open sandbox</a>,
   },
 ];
 
@@ -121,7 +121,7 @@ export function Pitch() {
         <a className="wordmark pitch-home" href="/">BridgeKey</a>
         <div className="pitch-top-right">
           <span className="pitch-count">{i + 1} / {total}</span>
-          <a className="chip pitch-open" href="/">Open app</a>
+          <a className="chip pitch-open" href="/sandbox">Open sandbox</a>
         </div>
       </header>
 

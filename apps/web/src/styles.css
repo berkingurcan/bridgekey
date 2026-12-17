@@ -197,6 +197,7 @@ label.option { cursor: pointer; }
 }
 
 .footnote { margin: 14px 4px 0; font-size: 13px; color: var(--on-ink-muted); text-align: center; }
+.prototype-guide-link { color: inherit; }
 
 /* Sheets */
 dialog.sheet {
@@ -242,7 +243,7 @@ dialog.sheet[open] { animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .choice:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .choice:has(input:focus-visible) { outline: 3px solid var(--amber); outline-offset: 2px; }
 
-/* Pitch deck (/pitch) */
+/* Prototype pitch deck (/sandbox/pitch) */
 .pitch { max-width: 1180px; margin: 0 auto; padding: 16px 20px 24px; min-height: 100dvh; display: flex; flex-direction: column; }
 .pitch-top { padding-bottom: 10px; }
 .pitch-home { color: #fff; text-decoration: none; }
