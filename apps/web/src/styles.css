@@ -497,7 +497,8 @@ dialog.sheet[open] { animation: sheet-up 0.2s ease-out; }
 .flow, .tech-list, .pitch-flow { width: min(100%, 430px); }
 .flow, .tech-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .flow-step { display: flex; align-items: center; gap: 9px; }
-.flow-step b { display: grid; place-items: center; flex: none; width: 27px; height: 27px; border-radius: 50%; background: var(--sunset); color: var(--blackberry); }
+.flow-step-number { display: grid; place-items: center; flex: none; width: 27px; height: 27px; border-radius: 50%; background: var(--sunset); color: var(--blackberry); font-weight: 700; }
+.flow-step strong { display: block; color: var(--text); }
 .pitch-flow .flow-log { max-height: none; }
 .tech-list b { color: var(--text); }
 .pitch-cta { display: inline-grid; width: auto; align-items: center; text-decoration: none; }

@@ -1,9 +1,11 @@
 # BridgeKey
 
-**An AI agent that cashes out your Stellar USDC at the best local provider you are eligible for, inside limits you set, with quantum-safe approval.**
+**An AI-assisted cash-out prototype for Stellar USDC. It compares eligible routes, asks the user to approve the terms, and tracks the payout.**
 
 > Built for **Build Your Bridge** (Stellar Chile × Stellar Türkiye × Rise In), December 8–20, 2026.
-> Runs on **Stellar Testnet** only. Not audited. Not financial or legal advice.
+> The hosted demo uses **sandbox funds**. The Soroban allowance verifier is deployed separately on Stellar Testnet.
+
+[Try the sandbox](https://bridgekey.berkingurcan.workers.dev/) · [View the pitch](https://bridgekey.berkingurcan.workers.dev/pitch) · [Watch the demo video](https://raw.githubusercontent.com/berkingurcan/bridgekey/main/docs/bridgekey-demo.mp4)
 
 ---
 
@@ -27,27 +29,25 @@ Off-ramp aggregators already exist. BridgeKey's angle is narrower and deeper:
 ## What it does
 
 ```
-You:    "Cash out 500 USDC to my Pix account in BRL."
+You:    "Cash out 100 USDC to my Pix account in BRL."
 
 Agent:  Finds providers that serve you in Brazil and accept Stellar USDC
         → compares net payout, fees, spread, speed and KYC needs
         → recommends the best eligible offer and explains why
 
-You:    Tap Approve once. That one approval says:
-        this provider, at most 500 USDC, at least R$ X net, works once, ends with the quote
-        (signed on your device with ML-DSA-65)
+You:    Review the quote and approve the terms on your device with ML-DSA-65.
 
-Agent:  Pays the provider from your policy wallet straight away
-        → tracks the payout until it lands, retries or starts a refund if needed
+Demo:   You simulate the wallet transfer. The sandbox provider reports status
+        as the tracker progresses to Paid.
 ```
 
 <p align="center">
-  <img src="docs/screens/cash-out.png" width="250" alt="Cash-out screen: you send 100 USDC, they get R$545.07">
-  <img src="docs/screens/approve.png" width="250" alt="Approve sheet listing the terms in plain words">
-  <img src="docs/screens/paid.png" width="250" alt="Tracker showing every stage and a Paid stamp">
+  <img src="apps/web/public/screens/cash-out.png" width="250" alt="Sandbox quote for 100 USDC to Brazilian reais">
+  <img src="apps/web/public/screens/approve.png" width="250" alt="Approval screen listing the payment terms">
+  <img src="apps/web/public/screens/paid.png" width="250" alt="Tracker showing a completed simulated payout">
 </p>
 
-**In the app it is one screen.** Quotes load as you type and the best offer you can use is already picked. A returning cash-out is two taps: **Cash out**, then **Approve**. Your country and payout method are guessed from the device, and payout details are remembered after the first time.
+**The app keeps the quote and payout details together.** Quotes load as you type, and BridgeKey selects the highest eligible net payout. The app suggests a destination from the device and remembers payout details for the next session.
 
 **Core rule: you set the limits, and the agent works inside them.** The model decides what to propose. The wallet contract decides whether a payment goes through. An agent that is talked into overspending is refused on-chain.
 
@@ -110,7 +110,7 @@ Agent:  Pays the provider from your policy wallet straight away
 |---|---|
 | `find_providers` | Lists providers that serve the user's country, payout method and USDC network, filtered by eligibility |
 | `get_quotes` | Fetches live quotes (or labelled indicative ones) and normalizes them to net payout |
-| `request_approval` | Creates the provider order, drafts the allowance (provider, max amount, minimum net payout, expiry) and returns a link the owner opens to approve. The payment goes out as soon as they approve |
+| `request_approval` | Creates a provider order and drafts the allowance with the provider, maximum amount, minimum net payout, and expiry. The hosted demo starts its own approval from the web quote screen |
 | `check_status` | Tracks the payout until it completes, fails or is refunded |
 | `retry_payment` | Re-sends an approved payment whose transfer did not go out. The wallet still refuses anything outside the allowance |
 
@@ -182,12 +182,12 @@ The result is a tamper-proof record of what the owner agreed to: which provider,
 
 ## Providers
 
-> Based on providers' published coverage as of December 2026. This is not a live quote or a guarantee of eligibility.
+> Coverage reflects provider documentation. The hosted demo uses the built-in sandbox adapter for executable quotes. The Gaian and Stellar anchor integrations still need end-to-end provider verification.
 
 | Provider | Markets | Stellar USDC | Access | MVP role |
 |---|---|---|---|---|
-| **Gaian** | Vietnam, Philippines, Thailand | Yes (settles in USDC on Stellar) | Self-service dashboard API keys | **Live adapter #1** |
-| **Stellar anchors (SEP-24/38)** | Depends on the anchor | Yes | SDF test anchor is open on Testnet. MoneyGram Ramps needs onboarding | **Live adapter #2 (Testnet)** |
+| **Gaian** | Vietnam, Philippines, Thailand | Yes (settles in USDC on Stellar) | Provider API keys | Adapter in development |
+| **Stellar anchors (SEP-24/38)** | Depends on the anchor | Depends on the anchor | Provider setup varies | Adapter in development |
 | **Manteca** | Latin America, with Pix per its docs | Listed in its docs | Partner onboarding | Live if access arrives, otherwise indicative |
 | MoonPay | Sells USDC in 80+ countries | To verify | Business account | Indicative only |
 | Ramp Network | Brazil and the Philippines (sell) | Varies by country | Partner | Indicative only |
@@ -291,28 +291,27 @@ Error states: `KYC_REJECTED`, `QUOTE_EXPIRED`, `POLICY_REFUSED`, `CRYPTO_NOT_REC
 
 The provider order is created before the owner approves (entering `AWAITING_APPROVAL`). The provider's deposit address and memo only exist once the order does, and the allowance names that address.
 
-Safety:
+Controls in the prototype:
 
 - An idempotency key on every payout, so the same payout can never start twice
-- Webhook signature verification
-- Reconciliation between on-chain transfers and provider status
 - The allowance expires with the quote
+
+Signed provider webhooks and reconciliation with on-chain transfers are planned integration work.
 
 ---
 
 ## Demo
 
-**With test money** (`BRIDGEKEY_MODE=sandbox`):
+The [hosted demo](https://bridgekey.berkingurcan.workers.dev/) runs with test funds (`BRIDGEKEY_MODE=sandbox`).
 
-1. Open the app. Country and payout method are already set from the device. The best offer appears as you type.
-2. Enter a Pix key once and tap **Cash out**. The approve sheet lists the terms in plain words.
-3. Tap **Approve**. The device signs with ML-DSA-65, the API verifies the signature for real, and the sandbox wallet pays the sandbox provider.
-4. The tracker walks through every stage to **Paid**.
-5. Cash out again: two taps, no typing.
+1. Select **Brazil · Pix** as the destination and enter **100 USDC**. The quote shows the estimated BRL payout, fee, and arrival time.
+2. Enter `demo@example.com` as the sample Pix key and choose **Review payout**.
+3. Choose **Approve**. The browser signs with ML-DSA-65 and the API verifies the signature before the sandbox wallet authorizes the payout.
+4. Choose **I sent it (simulate)**. The tracker advances until the sandbox provider reports **Paid**.
 
-Measured in a headless browser on the sandbox: first quote in about 0.7 s, approve to "on its way" in under 0.1 s, a full returning cash-out in about 0.5 s.
+The demo automatically tops up the test wallet so the flow can be repeated.
 
-**On Testnet** (the default free configuration): the same screens, real ML-DSA verification, live Reflector FX, and a real Stellar payment when `AGENT_SECRET_KEY` is funded with testnet USDC. The owner's on-chain `approve_and_grant` passkey flow still needs a browser wallet integration. The refusal cases (over the limit, unapproved provider, expired allowance) are covered by the contract and sandbox-wallet tests.
+The Soroban verifier exposes `approve_and_grant` on [Stellar Testnet](https://stellar.expert/explorer/testnet/contract/CDHD7A3XGZ7P66FJNILH3I42TQHXJEK4Y7JQJQPU55EMFEBGAJK74JKW). Browser wallet integration and end-to-end provider settlement are still in development. Contract and sandbox wallet tests cover expired allowances, disallowed recipients, and overspending.
 
 ---
 
@@ -353,16 +352,14 @@ wrangler.jsonc          Cloudflare Worker: web app + API in one deploy
 
 ```sh
 npm install                 # npm 11+ (Node 24 ships it; otherwise: npx npm@11 install)
-cp .env.example .env        # testnet defaults are filled in; set AGENT_SECRET_KEY for real payments
-
 npm run check               # typecheck + TypeScript tests + contract tests
-npm run dev:api             # API on http://localhost:8787 (testnet by default)
-npm run dev:web             # web app on http://localhost:5173
+BRIDGEKEY_MODE=sandbox npm run dev:api    # API on http://localhost:8787
+npm run dev:web                          # run in a second terminal, http://localhost:5173
 ```
 
-Copying `.env.example` gives you free Stellar Testnet with public RPC/Horizon, a deployed allowance verifier, Circle testnet USDC, and Reflector FX. With no env at all the API falls back to sandbox; you can also set `BRIDGEKEY_MODE=sandbox` explicitly. Without Reflector configured, the API uses clearly labelled **DEV ONLY** placeholder rates.
+The sandbox needs no secrets or provider credentials. `.env.example` includes opt-in settings for the Testnet components. Without Reflector configured, the sandbox uses placeholder rates.
 
-### Free real-testnet infrastructure
+### Stellar Testnet components
 
 No AWS, GCP, Oracle, Fly, or paid database is required:
 
@@ -398,9 +395,7 @@ npm run dev:cf              # optional: the same Worker locally, on http://local
 
 For a branch Preview, run `npm run build:web && npx wrangler preview`. In Workers Builds, use `npm run build:web` as the build command and `npx wrangler preview` as the non-production deploy command. Each Preview runs the sandbox API with its own `STATE` Durable Object namespace. [Cloudflare Preview configuration](https://developers.cloudflare.com/workers/previews/configuration/)
 
-Current deployment: `https://bridgekey.berkingurcan.workers.dev` (`/api/config` reports `walletMode: "testnet"`).
-
-It runs in testnet mode with the public contract IDs above. Public settings live in `wrangler.jsonc` under `vars`; add secrets with `npx wrangler secret put NAME` (at minimum `AGENT_SECRET_KEY` for real transfers). The Workers Free plan allows 10 ms of CPU per request: warm requests fit (the heaviest, Approve, takes about 3 ms), but the first ones after a cold start can take about 20 ms and fail. Set `BRIDGEKEY_MODE=sandbox` in `vars` if you need the demo to avoid that limit.
+The [public deployment](https://bridgekey.berkingurcan.workers.dev/) uses `BRIDGEKEY_MODE=sandbox` in `wrangler.jsonc`. The [live API configuration](https://bridgekey.berkingurcan.workers.dev/api/config) reports `walletMode: "sandbox"`.
 
 ### Contract
 
@@ -421,7 +416,7 @@ claude mcp add bridgekey -- npx tsx packages/agent/src/main.ts   # Claude Code
 codex mcp add bridgekey -- npx tsx packages/agent/src/main.ts    # Codex
 ```
 
-Set `BRIDGEKEY_API_URL=https://bridgekey.berkingurcan.workers.dev/api` and `BRIDGEKEY_WALLET` (Sumback wallet C...) in the agent's environment. The MCP server logs real tool activity to `GET /api/events`, which the web app shows in the Agent Flow panel.
+Set `BRIDGEKEY_API_URL=https://bridgekey.berkingurcan.workers.dev/api` in the agent's environment. If you use `request_approval` in the sandbox, set `BRIDGEKEY_WALLET` to the test wallet address stored under `bk.wallet` in the browser's local storage for that site. The MCP server logs tool activity to `GET /api/events`, which the web app shows under **Agent activity**.
 
 ---
 
@@ -452,8 +447,7 @@ Set `BRIDGEKEY_API_URL=https://bridgekey.berkingurcan.workers.dev/api` and `BRID
 ## Hackathon
 
 - **Track:** Build Your Bridge (Payments & Remittances)
-- **Also relevant:** Stellar Payments with Fystack & Gaian (BridgeKey integrates the Gaian API), if the rules allow entering both
-- **Team:** _add names and Stellar Passport profiles_ (every member needs a Stellar Passport builder profile with GitHub connected)
+- **Event:** [Build Your Bridge on Stellar Passport](https://demo.stellarpassport.xyz/hackathons/build-your-bridge-hackathon)
 
 ## License
 
