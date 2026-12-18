@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 const slides = [
   {
@@ -103,30 +103,31 @@ const slides = [
 export function Pitch() {
   const [i, setI] = useState(0);
   const total = slides.length;
-  const go = (n: number) => setI((n + total) % total);
+  const move = useCallback((offset: number) => setI((current) => (current + offset + total) % total), [total]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(i + 1); }
-      if (e.key === 'ArrowLeft') { e.preventDefault(); go(i - 1); }
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'ArrowRight' || (e.key === ' ' && e.target === document.body)) { e.preventDefault(); move(1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [i]);
+  }, [move]);
 
   const s = slides[i]!;
   return (
     <div className="pitch">
       <header className="top pitch-top">
-        <a className="wordmark pitch-home" href="/">BridgeKey</a>
+        <a className="wordmark brand" href="/"><span className="brand-mark" aria-hidden="true" />BridgeKey</a>
         <div className="pitch-top-right">
           <span className="pitch-count">{i + 1} / {total}</span>
-          <a className="chip pitch-open" href="/">Open app</a>
+          <a className="chip" href="/">Open app</a>
         </div>
       </header>
 
       <main className="pitch-stage" aria-live="polite">
-        <section className="slide" key={i}>
+        <section className={i === 0 ? 'slide pitch-cover' : 'slide'} key={i}>
           <div className="pitch-copy">
             <p className="pitch-kicker">{s.kicker}</p>
             <h1 className="pitch-title">{s.title}</h1>
@@ -137,13 +138,13 @@ export function Pitch() {
       </main>
 
       <footer className="pitch-nav">
-        <button className="chip pitch-nav-btn" onClick={() => go(i - 1)} aria-label="Previous slide">←</button>
-        <div className="pitch-dots" aria-label="Slide position">
+        <button className="chip pitch-nav-btn" onClick={() => move(-1)} aria-label="Previous slide">←</button>
+        <div className="pitch-dots" role="group" aria-label="Slide position">
           {slides.map((_, n) => (
-            <button key={n} className={`dot-btn ${n === i ? 'is-on' : ''}`} aria-label={`Slide ${n + 1}`} aria-current={n === i} onClick={() => setI(n)} />
+            <button key={n} className={`dot-btn ${n === i ? 'is-on' : ''}`} aria-label={`Slide ${n + 1}`} aria-current={n === i ? 'step' : undefined} onClick={() => setI(n)} />
           ))}
         </div>
-        <button className="chip pitch-nav-btn" onClick={() => go(i + 1)} aria-label="Next slide">→</button>
+        <button className="chip pitch-nav-btn" onClick={() => move(1)} aria-label="Next slide">→</button>
       </footer>
       <p className="pitch-hint">Use ← → keys</p>
     </div>

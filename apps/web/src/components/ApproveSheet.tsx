@@ -45,9 +45,8 @@ function Body({ state, payeeLabel, onApprove, onAcceptNewRate, onClose }: Props 
   if (state.step === 'error') {
     return (
       <>
-        <h2 id="approve-title">This cash-out did not start</h2>
+        <h2 id="approve-title">Couldn’t confirm this cash-out</h2>
         <p className="lead">{state.message}</p>
-        <p className="hint">Nothing was signed and nothing was sent.</p>
         <button className="primary" onClick={onClose}>Back</button>
       </>
     );
@@ -93,7 +92,7 @@ function Body({ state, payeeLabel, onApprove, onAcceptNewRate, onClose }: Props 
           <path d="M10 1.5 3 4.2v5.3c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V4.2L10 1.5Z" fill="none" stroke="currentColor" strokeWidth="1.6" />
           <path d="m6.8 10 2.2 2.2 4.2-4.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        Signed on this device with a quantum-safe key. Your wallet pays only these terms.
+        Approval uses a quantum-safe key on this device. Your wallet checks the signed terms before paying.
       </p>
       {quote.sandbox && <p className="hint">Test money: after you approve, you’ll send the test USDC from your wallet to the provider.</p>}
 

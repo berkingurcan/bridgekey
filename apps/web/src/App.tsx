@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { parseAmount, USDC_DECIMALS } from '@bridgekey/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { parseAmount, USDC_DECIMALS, type QuoteRequest } from '@bridgekey/core';
 import { allowanceFromJson, allowanceMessageLite, bytesToHex, hexToBytes, sameBytes } from '@bridgekey/pq/lite';
 import { ApiError, approve, cashout, getConfig, getEvents, getQuotes, getWalletBalance, type Config, type Payout, type QuoteOption, type QuotesResponse, type WalletBalance } from './api.ts';
 import { ApproveSheet, type ApproveState } from './components/ApproveSheet.tsx';
@@ -26,6 +26,7 @@ import {
 
 type Phase = { kind: 'edit' } | { kind: 'track'; payout: Payout; providerName: string; payeeLabel: string };
 type FlowEvent = { at: string; label: string; detail?: string; tone?: 'ok' | 'warn' | 'err' };
+type QuoteResult = { request: QuoteRequest; data: QuotesResponse } | { request: QuoteRequest; error: string };
 
 export function App() {
   const [config, setConfig] = useState<Config | null>(null);
@@ -33,15 +34,15 @@ export function App() {
   const [profile, setProfile] = useState<Profile>(loadProfile);
   const [profileOpen, setProfileOpen] = useState(false);
   const [amount, setAmount] = useState(loadAmount);
-  const [quotes, setQuotes] = useState<QuotesResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoteResult, setQuoteResult] = useState<QuoteResult | null>(null);
+  const [quoteAttempt, setQuoteAttempt] = useState(0);
   const [chosenProvider, setChosenProvider] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
   const [payee, setPayee] = useState(() => loadPayee(profile));
   const [editingPayee, setEditingPayee] = useState(() => !loadPayee(profile));
   const [approval, setApproval] = useState<ApproveState | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'edit' });
+  const workspace = useRef<HTMLElement>(null);
   const [balance, setBalance] = useState<WalletBalance | null>(null);
   const [flow, setFlow] = useState<FlowEvent[]>([{ at: new Date().toISOString(), label: 'Agent ready', detail: 'Waiting for user input' }]);
   const log = (label: string, detail?: string, tone?: FlowEvent['tone']) =>
@@ -67,6 +68,10 @@ export function App() {
     if (config?.sandbox) refreshBalance();
   }, [config?.sandbox, wallet]);
 
+  useEffect(() => {
+    if (phase.kind === 'track') workspace.current?.focus();
+  }, [phase.kind]);
+
   // Real agent/API events (from MCP agent or API). Poll so the panel shows real operations.
   useEffect(() => {
     let after = 0;
@@ -85,29 +90,23 @@ export function App() {
   }, []);
 
   // Quotes load as you type: 300 ms after the last keystroke, cancelling the previous request.
-  const request = useMemo(() => (validAmount(amount) ? toQuoteRequest(profile, amount) : null), [profile, amount]);
+  const request = useMemo(() => (validAmount(amount) ? toQuoteRequest(profile, amount) : null), [profile, amount, quoteAttempt]);
   useEffect(() => {
-    if (!request) {
-      setQuotes(null);
-      setLoading(false);
-      return;
-    }
+    if (!request) return;
     const controller = new AbortController();
-    setLoading(true);
-    log('get_quotes', `${amount} USDC → ${request.destination.country} (${request.destination.method})`);
+    log('get_quotes', `${request.inputAmount} USDC → ${request.destination.country} (${request.destination.method})`);
     const timer = window.setTimeout(() => {
       getQuotes(request, controller.signal)
         .then((result) => {
-          setQuotes(result);
-          setQuoteError(null);
+          if (controller.signal.aborted) return;
+          setQuoteResult({ request, data: result });
           const best = result.live[0];
           log('quotes_ready', best ? `${result.live.length} live, best ${best.providerName} ${best.quote.netPayout} ${best.quote.outputCurrency}` : 'no live quotes', best ? 'ok' : 'warn');
         })
         .catch((error: Error) => {
-          if (error.name !== 'AbortError') { setQuoteError(error.message); log('quotes_error', error.message, 'err'); }
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false);
+          if (controller.signal.aborted) return;
+          setQuoteResult({ request, error: error.message });
+          log('quotes_error', error.message, 'err');
         });
     }, 300);
     return () => {
@@ -116,14 +115,17 @@ export function App() {
     };
   }, [request]);
 
+  const currentQuote = quoteResult?.request === request ? quoteResult : null;
+  const quotes = currentQuote && 'data' in currentQuote ? currentQuote.data : null;
+  const quoteError = currentQuote && 'error' in currentQuote ? currentQuote.error : null;
+  const loading = request !== null && currentQuote === null;
   const live = quotes?.live ?? [];
   const selected = live.find((o) => o.quote.providerId === chosenProvider) ?? live[0];
   const others = live.filter((o) => o !== selected);
   const moreCount = others.length + (quotes?.indicative.length ?? 0);
-  const fresh = selected !== undefined && selected.quote.inputAmount === amount && !loading;
   const payeeValue = payee.trim();
   const payeeLabel = `${method.fieldLabel} ${mask(payeeValue)}`;
-  const canCashOut = fresh && payeeValue.length >= 4 && config !== null && config.walletMode !== 'none';
+  const canCashOut = selected?.quote.inputAmount === amount && payeeValue.length >= 4 && config !== null && config.walletMode !== 'none';
 
   function changeProfile(next: Profile) {
     setProfile(next);
@@ -133,6 +135,7 @@ export function App() {
     setPayee(saved);
     setEditingPayee(!saved);
     setChosenProvider(null);
+    setShowMore(false);
   }
 
   async function startCashout(option: QuoteOption) {
@@ -140,7 +143,9 @@ export function App() {
     saveAmount(amount);
     setEditingPayee(false);
     log('request_approval', `${option.providerName}, ${option.quote.inputAmount} USDC, ref ${option.ref.slice(0, 8)}`);
-    setApproval({ step: 'preparing', option });
+    const pending: ApproveState = { step: 'preparing', option };
+    setApproval(pending);
+    const showApproval = (next: ApproveState) => setApproval((current) => current === pending ? next : current);
     try {
       const response = await cashout({
         quoteRef: option.ref,
@@ -158,21 +163,21 @@ export function App() {
         allowance.payoutCurrency === option.quote.outputCurrency;
       if (!intact) {
         log('approval_blocked', 'terms mismatch', 'err');
-        setApproval({ step: 'error', option, message: 'The terms from the server do not match this cash-out, so this device will not sign them.' });
+        showApproval({ step: 'error', option, message: 'The terms from the server do not match this cash-out, so this device will not sign them.' });
         return;
       }
-      setApproval({ step: 'ready', option, response, allowance, message });
+      showApproval({ step: 'ready', option, response, allowance, message });
       log('awaiting_user_approval', `payout ${response.payout.id.slice(0, 8)} · ${option.providerName} · receive ${option.quote.netPayout} ${option.quote.outputCurrency}`, 'ok');
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && typeof error.body.quoteRef === 'string') {
         const moved: QuoteOption = { ref: error.body.quoteRef, providerName: option.providerName, quote: error.body.quote as QuoteOption['quote'] };
         log('rate_moved', `new net ${moved.quote.netPayout}`, 'warn');
-        setApproval({ step: 'rate-moved', option: moved, previous: option });
+        showApproval({ step: 'rate-moved', option: moved, previous: option });
         return;
       }
       const msg = error instanceof Error ? error.message : String(error);
       log('cashout_error', msg, 'err');
-      setApproval({ step: 'error', option, message: msg });
+      showApproval({ step: 'error', option, message: msg });
     }
   }
 
@@ -204,152 +209,184 @@ export function App() {
     }
   }
 
-  const ctaLabel = selected
-    ? payeeValue.length < 4
-      ? `Add your ${method.fieldLabel} to cash out`
-      : `Cash out ${money(selected.quote.netPayout, destination.currency)}`
-    : loading
-      ? 'Finding the best rate…'
-      : quotes && validAmount(amount)
-        ? 'No provider can pay you here yet'
-        : 'Enter an amount';
+  const ctaLabel = loading ? 'Finding a quote…' : 'Review payout';
+  const modeLabel = config?.sandbox ? 'Sandbox' : config?.walletMode === 'testnet' ? 'Testnet' : null;
+  const spread = spreadWords(selected?.quote.spreadBps);
+  const canRetryQuote = quoteError !== null || (!selected && (quotes?.failures.length ?? 0) > 0);
 
   return (
-    <div className="app-layout">
-      <div className="app">
-      <header className="top">
-        <span className="wordmark">BridgeKey</span>
-        <button className="chip" onClick={() => setProfileOpen(true)} aria-label={`Money goes to ${countryName(profile.country)} by ${method.label}. Change`}>
-          <span aria-hidden>{destination.flag}</span>
-          <span>{countryName(profile.country)}</span>
-          <span className="chip-method">{method.label}</span>
-        </button>
+    <div className="app-shell">
+      <a className="skip-link" href="#cash-out">Skip to payout</a>
+      <header className="site-header">
+        <a className="wordmark brand" href="/"><span className="brand-mark" aria-hidden="true" />BridgeKey</a>
+        <nav className="site-nav" aria-label="Main navigation">
+          <a href="#cash-out" className="nav-cash-out">Cash out</a>
+          <a href="/pitch">Pitch <span aria-hidden="true">↗</span></a>
+          {modeLabel && <span className="mode-tag">{modeLabel}</span>}
+        </nav>
       </header>
 
-      {config?.sandbox && (
-        <div className="wallet-card" aria-label="Your test wallet">
-          <div className="wallet-row">
-            <span className="label">Your test USDC balance</span>
-            <strong className="wallet-balance">{balance ? usdc(balance.balance) : '…'}</strong>
-          </div>
-          <p className="hint">Sandbox mode: test USDC is in your wallet already. Approving sends it to the provider.</p>
+      <section className="hero" aria-labelledby="hero-title">
+        <img className="hero-art" src="/coastal-dusk.webp" alt="" fetchPriority="high" />
+        <div className="hero-copy">
+          <h1 id="hero-title">Cash out.<span> Stay in control.</span></h1>
+          <p>Compare Stellar USDC payouts and review the estimated amount, fees and destination before you approve.</p>
         </div>
-      )}
-      {configError && <p className="banner" role="alert">{configError}</p>}
+      </section>
 
-      <main>
-        {phase.kind === 'track' ? (
-          <Tracker
-            initial={phase.payout}
-            providerName={phase.providerName}
-            payeeLabel={phase.payeeLabel}
-            sandbox={config?.sandbox ?? false}
-            onSent={() => { log('crypto_sent', 'test USDC moved to provider', 'ok'); refreshBalance(); }}
-            onStatus={(s, d) => log('status', d ? `${s}: ${d}` : s, s === 'COMPLETED' ? 'ok' : s.includes('FAILED') || s.includes('REFUSED') ? 'err' : undefined)}
-            onDone={() => {
-              setPhase({ kind: 'edit' });
-              refreshBalance();
-              log('done', 'ready for next cash-out');
-            }}
-          />
-        ) : (
-          <>
-            <section className="slip" aria-label="Cash out">
-              <div className="slip-part">
-                <label className="label" htmlFor="amount">You send</label>
-                <div className="amount-input">
-                  <input
-                    id="amount"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={amount}
-                    onChange={(e) => setAmount(cleanAmount(e.target.value))}
-                    aria-describedby="get-amount"
-                  />
-                  <span className="unit">USDC</span>
-                </div>
+      <div className="workspace">
+        <main id="cash-out" ref={workspace} tabIndex={-1}>
+          {configError && <p className="banner" role="alert">{configError}</p>}
+          {phase.kind === 'track' ? (
+            <Tracker
+              initial={phase.payout}
+              providerName={phase.providerName}
+              payeeLabel={phase.payeeLabel}
+              sandbox={config?.sandbox ?? false}
+              onSent={() => { log('crypto_sent', 'test USDC moved to provider', 'ok'); refreshBalance(); }}
+              onStatus={(s, d) => log('status', d ? `${s}: ${d}` : s, s === 'COMPLETED' ? 'ok' : s.includes('FAILED') || s.includes('REFUSED') ? 'err' : undefined)}
+              onDone={() => {
+                setPhase({ kind: 'edit' });
+                refreshBalance();
+                log('done', 'ready for next cash-out');
+              }}
+            />
+          ) : (
+            <section className="slip cashout-panel" aria-labelledby="quote-title">
+              <div className="panel-head">
+                <h2 id="quote-title">Payout quote</h2>
+                <button className="chip destination" onClick={() => setProfileOpen(true)} aria-label={`Money goes to ${countryName(profile.country)} by ${method.label}. Change`}>
+                  <span aria-hidden="true">{destination.flag}</span>
+                  <span>{countryName(profile.country)}</span>
+                  <span className="chip-method">{method.label}</span>
+                  <span className="chevron" aria-hidden="true" />
+                </button>
               </div>
 
-              <div className="slip-part">
-                <p className="label">They get</p>
-                <p id="get-amount" className={`amount ${loading ? 'is-loading' : ''}`} aria-live="polite">
-                  {selected ? money(selected.quote.netPayout, destination.currency) : '—'}
-                </p>
-                {selected && (
-                  <dl className="facts">
-                    <div>
-                      <dt>Paid by</dt>
-                      <dd>{selected.providerName}</dd>
+              <form onSubmit={(event) => {
+                event.preventDefault();
+                if (canCashOut && selected && !approval) void startCashout(selected);
+              }}>
+                <div className="exchange">
+                  <div className="exchange-side">
+                    <label className="label" htmlFor="amount">You send</label>
+                    <div className="exchange-value">
+                      <input
+                        id="amount"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        value={amount}
+                        onChange={(e) => setAmount(cleanAmount(e.target.value))}
+                      />
+                      <span className="unit">USDC</span>
                     </div>
-                    <div>
-                      <dt>Arrives</dt>
-                      <dd>{selected.quote.estimatedArrival}</dd>
-                    </div>
-                    <div>
-                      <dt>Fee</dt>
-                      <dd>{money(selected.quote.totalFees, destination.currency)}</dd>
-                    </div>
-                    {spreadWords(selected.quote.spreadBps) && (
-                      <div>
-                        <dt>Rate</dt>
-                        <dd>{spreadWords(selected.quote.spreadBps)}</dd>
-                      </div>
-                    )}
-                  </dl>
-                )}
-                {!selected && !loading && quotes && (
-                  <p className="hint">No provider can pay {countryName(profile.country)} by {method.label} for you yet. Try another way to receive it.</p>
-                )}
-                {quoteError && <p className="hint error" role="alert">{quoteError}</p>}
-
-                {quotes && moreCount + quotes.ineligible.length > 0 && (
-                  <button className="disclose" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>
-                    {showMore ? 'Hide other options' : moreCount > 0 ? `See ${moreCount} more option${moreCount > 1 ? 's' : ''}` : 'Why not other providers?'}
-                  </button>
-                )}
-                {showMore && quotes && (
-                  <Options
-                    selected={selected}
-                    others={others}
-                    quotes={quotes}
-                    onChoose={(o) => setChosenProvider(o.quote.providerId)}
-                  />
-                )}
-              </div>
-
-              <div className="slip-part">
-                {editingPayee ? (
-                  <label className="field">
-                    <span>{method.fieldLabel}</span>
-                    <input
-                      value={payee}
-                      inputMode={method.inputMode}
-                      placeholder={method.placeholder}
-                      autoComplete="off"
-                      onChange={(e) => setPayee(e.target.value)}
-                    />
-                  </label>
-                ) : (
-                  <div className="payee">
-                    <span className="label">To</span>
-                    <span>{payeeLabel}</span>
-                    <button className="link" onClick={() => setEditingPayee(true)}>Change</button>
                   </div>
-                )}
-              </div>
-            </section>
+                  <span className="exchange-arrow" aria-hidden="true">→</span>
+                  <div className="exchange-side exchange-receive">
+                    <p className="label">Recipient gets</p>
+                    <div className="exchange-value">
+                      <p className="amount" aria-live="polite" aria-busy={loading}>
+                        {selected ? money(selected.quote.netPayout, selected.quote.outputCurrency) : '—'}
+                      </p>
+                      <span className="unit">{destination.currency}</span>
+                    </div>
+                  </div>
+                </div>
 
-            <button className="primary cta" disabled={!canCashOut} onClick={() => selected && startCashout(selected)}>
-              {ctaLabel}
-            </button>
-            <p className="footnote">
-              {config?.sandbox
-                ? 'Sandbox: you approve, then your test USDC moves from your wallet to the provider. BridgeKey never holds it.'
-                : 'Your USDC goes from your wallet straight to the provider. BridgeKey never holds it.'}
-            </p>
-          </>
-        )}
-      </main>
+                <div className="quote-details">
+                  {selected && (
+                    <dl className="facts">
+                      <div><dt>Provider</dt><dd>{selected.providerName}</dd></div>
+                      <div><dt>Estimated arrival</dt><dd>{selected.quote.estimatedArrival}</dd></div>
+                      <div><dt>Fee</dt><dd>{money(selected.quote.totalFees, selected.quote.outputCurrency)}</dd></div>
+                      {spread && <div><dt>Rate vs. market</dt><dd>{spread}</dd></div>}
+                    </dl>
+                  )}
+                  {loading && <p className="hint" role="status">Checking payout options…</p>}
+                  {quotes && !selected && (
+                    <p className="hint" role="status">
+                      {quotes.failures.length > 0 ? 'A provider couldn’t return a quote.' : `No payout quote is available for ${countryName(profile.country)} by ${method.label}.`}
+                    </p>
+                  )}
+                  {!request && <p className="hint">Enter a USDC amount greater than zero to get a quote.</p>}
+                  {quoteError && <p className="hint error" role="alert">{quoteError}</p>}
+                  {canRetryQuote && <button type="button" className="disclose" onClick={() => setQuoteAttempt((attempt) => attempt + 1)}>Try again</button>}
+
+                  {quotes && moreCount + quotes.ineligible.length > 0 && (
+                    <button type="button" className="disclose" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>
+                      {showMore ? 'Hide other options' : moreCount > 0 ? `See ${moreCount} more option${moreCount > 1 ? 's' : ''}` : 'Why not other providers?'}
+                    </button>
+                  )}
+                  {showMore && quotes && (
+                    <Options
+                      selected={selected}
+                      others={others}
+                      quotes={quotes}
+                      onChoose={(o) => setChosenProvider(o.quote.providerId)}
+                    />
+                  )}
+                </div>
+
+                <div className="beneficiary">
+                  {editingPayee ? (
+                    <label className="field">
+                      <span>{method.fieldLabel}</span>
+                      <input
+                        value={payee}
+                        inputMode={method.inputMode}
+                        placeholder={method.placeholder}
+                        autoComplete="off"
+                        onChange={(e) => setPayee(e.target.value)}
+                      />
+                    </label>
+                  ) : (
+                    <div className="payee">
+                      <span className="label">To</span>
+                      <span>{payeeLabel}</span>
+                      <button type="button" className="link" onClick={() => setEditingPayee(true)}>Change</button>
+                    </div>
+                  )}
+                </div>
+                <button className="primary cta" type="submit" disabled={!canCashOut}>
+                  {ctaLabel} <span aria-hidden="true">→</span>
+                </button>
+                {selected && payeeValue.length < 4 && <p className="footnote">Add your {method.fieldLabel} to review this payout.</p>}
+              </form>
+            </section>
+          )}
+        </main>
+
+        <aside className="sidebar" aria-label="Wallet and activity">
+          {config?.sandbox && (
+            <section className="wallet-card" aria-labelledby="wallet-title">
+              <h2 id="wallet-title">Test wallet</h2>
+              <p className="wallet-balance">{balance ? usdc(balance.balance) : '—'}</p>
+              <p className="hint">This is a sandbox balance. Payouts here use test funds.</p>
+            </section>
+          )}
+          {phase.kind === 'edit' && (
+            <section className="process-card" aria-labelledby="process-title">
+              <h2 id="process-title">What happens next</h2>
+              <ol>
+                <li>Check the amount and destination.</li>
+                <li>Approve the exact payment terms.</li>
+                <li>Track the payout to completion.</li>
+              </ol>
+            </section>
+          )}
+          <details className="agent-panel">
+            <summary>Agent activity <span className="chevron" aria-hidden="true" /></summary>
+            <ol className="flow-log">
+              {[...flow].reverse().map((e, i) => (
+                <li key={`${e.at}-${i}`} className={`flow-log-item ${e.tone ?? ''}`}>
+                  <div className="flow-log-top"><span className="flow-log-label">{e.label}</span><time dateTime={e.at}>{new Date(e.at).toLocaleTimeString()}</time></div>
+                  {e.detail && <div className="flow-log-detail">{e.detail}</div>}
+                </li>
+              ))}
+            </ol>
+          </details>
+        </aside>
+      </div>
 
       <ProfileSheet open={profileOpen} profile={profile} onSave={changeProfile} onClose={() => setProfileOpen(false)} />
       <ApproveSheet
@@ -359,22 +396,6 @@ export function App() {
         onAcceptNewRate={startCashout}
         onClose={() => setApproval(null)}
       />
-      </div>
-      <aside className="agent-panel" aria-label="Agent flow">
-        <div className="agent-panel-head">
-          <span className="wordmark" style={{ fontSize: 16 }}>Agent flow</span>
-          <span className="chip" style={{ fontSize: 12 }}>dev</span>
-        </div>
-        <p className="hint" style={{ marginTop: 0 }}>What the agent is doing (live).</p>
-        <ol className="flow-log">
-          {[...flow].reverse().map((e, i) => (
-            <li key={i} className={`flow-log-item ${e.tone ?? ''}`}>
-              <div className="flow-log-top"><span className="flow-log-label">{e.label}</span><time>{new Date(e.at).toLocaleTimeString()}</time></div>
-              {e.detail && <div className="flow-log-detail">{e.detail}</div>}
-            </li>
-          ))}
-        </ol>
-      </aside>
     </div>
   );
 }
