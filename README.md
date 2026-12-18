@@ -1,5 +1,20 @@
 # BridgeKey
 
+BridgeKey guides people cashing out Circle USDC on Stellar into Philippine pesos via LOBSTR and a participating MoneyGram location. The guide at `/` covers wallet readiness, the provider’s withdrawal steps and what to bring for pickup. The receipt calculator uses the amount debited and the cash collected to show the effective PHP per USDC. LOBSTR and MoneyGram handle the withdrawal, eligibility, price and pickup. [LOBSTR country coverage](https://lobstr.freshdesk.com/support/solutions/articles/151000001598-moneygram-partnership-what-countries-are-supported-for-cash-in-and-cash-out-) · [LOBSTR withdrawal steps](https://lobstr.freshdesk.com/support/solutions/articles/151000108277-how-to-complete-a-cash-out-transaction-via-moneygram-step-by-step-guide-)
+
+```sh
+npm install
+npm run dev:web
+```
+
+Open `http://localhost:5173/`. The guide and calculator run in the browser without API credentials or a local API server. The guide’s pitch deck is at `/pitch`. The original prototype is at `/sandbox` and its pitch is at `/sandbox/pitch`.
+
+For the first real-world pilot, use one completed withdrawal to compare the total USDC debited in LOBSTR and the PHP collected on the MoneyGram receipt. The calculator uses amounts entered by the user. The receipt can stay with them.
+
+---
+
+## Original hackathon prototype
+
 **An AI agent that cashes out your Stellar USDC at the best local provider you are eligible for, inside limits you set, with quantum-safe approval.**
 
 > Built for **Build Your Bridge** (Stellar Chile × Stellar Türkiye × Rise In), December 8–20, 2026.
@@ -304,7 +319,7 @@ Safety:
 
 **With test money** (`BRIDGEKEY_MODE=sandbox`):
 
-1. Open the app. Country and payout method are already set from the device. The best offer appears as you type.
+1. Open `/sandbox`. Country and payout method are already set from the device. The best offer appears as you type.
 2. Enter a Pix key once and tap **Cash out**. The approve sheet lists the terms in plain words.
 3. Tap **Approve**. The device signs with ML-DSA-65, the API verifies the signature for real, and the sandbox wallet pays the sandbox provider.
 4. The tracker walks through every stage to **Paid**.
@@ -396,9 +411,9 @@ npm run deploy              # builds the web app, then deploys to https://bridge
 npm run dev:cf              # optional: the same Worker locally, on http://localhost:8787
 ```
 
-Current deployment: `https://bridgekey.berkingurcan.workers.dev` (`/api/config` reports `walletMode: "testnet"`).
+For a branch Preview, run `npm run build:web && npx wrangler preview`. In Workers Builds, use `npm run build:web` as the build command and `npx wrangler preview` as the non-production deploy command. Each Preview runs the sandbox API with its own `STATE` Durable Object namespace. [Cloudflare Preview configuration](https://developers.cloudflare.com/workers/previews/configuration/)
 
-It runs in testnet mode with the public contract IDs above. Public settings live in `wrangler.jsonc` under `vars`; add secrets with `npx wrangler secret put NAME` (at minimum `AGENT_SECRET_KEY` for real transfers). The Workers Free plan allows 10 ms of CPU per request: warm requests fit (the heaviest, Approve, takes about 3 ms), but the first ones after a cold start can take about 20 ms and fail. Set `BRIDGEKEY_MODE=sandbox` in `vars` if you need the demo to avoid that limit.
+The repository’s `wrangler.jsonc` starts the prototype API in sandbox mode. To run the prototype against Stellar Testnet, configure its public settings under `vars` and add any required secrets with `npx wrangler secret put NAME`. The guide at `/` is served as a static web app in either mode.
 
 ### Contract
 

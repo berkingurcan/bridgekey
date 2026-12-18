@@ -359,6 +359,7 @@ export function App() {
         onAcceptNewRate={startCashout}
         onClose={() => setApproval(null)}
       />
+      <p className="footnote"><a className="prototype-guide-link" href="/">Back to the cash-out guide</a></p>
       </div>
       <aside className="agent-panel" aria-label="Agent flow">
         <div className="agent-panel-head">

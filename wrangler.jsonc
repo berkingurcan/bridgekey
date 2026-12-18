@@ -29,5 +29,19 @@
     "STELLAR_RPC_URL": "https://soroban-testnet.stellar.org"
   },
 
+  "previews": {
+    "vars": {
+      "BRIDGEKEY_MODE": "sandbox",
+      "RATE_TOLERANCE_BPS": "100",
+      "STELLAR_NETWORK_PASSPHRASE": "Test SDF Network ; September 2015",
+      "STELLAR_HORIZON_URL": "https://horizon-testnet.stellar.org",
+      "STELLAR_RPC_URL": "https://soroban-testnet.stellar.org"
+    },
+    // This class belongs to the same Worker, so Cloudflare provisions a namespace per Preview.
+    "durable_objects": {
+      "bindings": [{ "name": "STATE", "class_name": "BridgeKeyState" }]
+    }
+  },
+
   "observability": { "enabled": true }
 }

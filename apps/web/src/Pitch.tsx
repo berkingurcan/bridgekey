@@ -1,6 +1,62 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { PhilippinesCashOutRoute } from './CashOutGuide.tsx';
 
-const slides = [
+const guideSlides = [
+  {
+    kicker: 'BridgeKey · Build Your Bridge',
+    title: 'Stellar USDC to cash in the Philippines',
+    body: 'BridgeKey guides people through a LOBSTR withdrawal and MoneyGram cash pickup.',
+    visual: <PhilippinesCashOutRoute />,
+  },
+  {
+    kicker: 'The problem',
+    title: 'Getting paid is only the first step',
+    body: 'A freelancer paid in USDC still needs a clear way to turn that balance into pesos they can spend.',
+    visual: (
+      <ul className="tech-list">
+        <li><b>Wallet</b><p>Is my USDC on the right network?</p></li>
+        <li><b>Identity</b><p>What ID do I need to bring?</p></li>
+        <li><b>Pickup</b><p>Where can I collect my cash?</p></li>
+      </ul>
+    ),
+  },
+  {
+    kicker: 'The guide',
+    title: 'From wallet to pickup',
+    body: 'BridgeKey helps you prepare for the withdrawal. LOBSTR and MoneyGram handle the quote, identity checks, and payout.',
+    visual: (
+      <ol className="guide-pitch-steps">
+        <li>Check where your Stellar USDC is held.</li>
+        <li>Review and confirm the withdrawal in the provider’s flow.</li>
+        <li>Bring your ID and reference number to a participating MoneyGram location.</li>
+      </ol>
+    ),
+  },
+  {
+    kicker: 'Receipt calculator',
+    title: 'See the rate you actually got',
+    body: 'After pickup, use the amounts from your MoneyGram receipt and LOBSTR wallet to calculate your effective rate in the browser.',
+    visual: (
+      <div className="guide-pitch-panel">
+        <p className="guide-pitch-formula">Cash received in PHP ÷ Total USDC debited</p>
+        <a className="primary pitch-cta" href="/#receipt">Open receipt calculator</a>
+      </div>
+    ),
+  },
+  {
+    kicker: 'Next milestone',
+    title: 'One real cash pickup',
+    body: 'The guide is ready for a pilot. The first participant will use it to withdraw Stellar USDC, collect pesos, and confirm the result with their receipt.',
+    visual: (
+      <div className="guide-pitch-panel">
+        <p>Record the USDC debited, PHP collected, and any step where the participant needed help.</p>
+        <a className="primary pitch-cta" href="/">Open the cash-out guide</a>
+      </div>
+    ),
+  },
+];
+
+const sandboxSlides = [
   {
     kicker: 'BridgeKey',
     title: 'Cash out USDC. Get local money.',
@@ -96,32 +152,40 @@ const slides = [
     kicker: 'Build Your Bridge',
     title: 'BridgeKey',
     body: 'Free-to-run Stellar Testnet MVP · sandbox demo with test money · not audited · not financial advice.',
-    visual: <a className="primary pitch-cta" href="/">Open the app</a>,
+    visual: <a className="primary pitch-cta" href="/sandbox">Open sandbox</a>,
   },
 ];
 
-export function Pitch() {
+export function Pitch({ sandbox }: { sandbox: boolean }) {
   const [i, setI] = useState(0);
+  const slides = sandbox ? sandboxSlides : guideSlides;
   const total = slides.length;
-  const go = (n: number) => setI((n + total) % total);
+  const move = useCallback((offset: number) => setI((current) => (current + offset + total) % total), [total]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(i + 1); }
-      if (e.key === 'ArrowLeft') { e.preventDefault(); go(i - 1); }
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'ArrowRight' || (e.key === ' ' && e.target === document.body)) {
+        e.preventDefault();
+        move(1);
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        move(-1);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [i]);
+  }, [move]);
 
   const s = slides[i]!;
   return (
-    <div className="pitch">
+    <div className={sandbox ? 'pitch' : 'pitch guide-pitch'}>
       <header className="top pitch-top">
         <a className="wordmark pitch-home" href="/">BridgeKey</a>
         <div className="pitch-top-right">
           <span className="pitch-count">{i + 1} / {total}</span>
-          <a className="chip pitch-open" href="/">Open app</a>
+          <a className="chip pitch-open" href={sandbox ? '/sandbox' : '/'}>{sandbox ? 'Open sandbox' : 'Open guide'}</a>
         </div>
       </header>
 
@@ -137,13 +201,13 @@ export function Pitch() {
       </main>
 
       <footer className="pitch-nav">
-        <button className="chip pitch-nav-btn" onClick={() => go(i - 1)} aria-label="Previous slide">←</button>
-        <div className="pitch-dots" aria-label="Slide position">
+        <button className="chip pitch-nav-btn" onClick={() => move(-1)} aria-label="Previous slide">←</button>
+        <div className="pitch-dots" role="group" aria-label="Slide position">
           {slides.map((_, n) => (
-            <button key={n} className={`dot-btn ${n === i ? 'is-on' : ''}`} aria-label={`Slide ${n + 1}`} aria-current={n === i} onClick={() => setI(n)} />
+            <button key={n} className={`dot-btn ${n === i ? 'is-on' : ''}`} aria-label={`Slide ${n + 1}`} aria-current={n === i ? 'step' : undefined} onClick={() => setI(n)} />
           ))}
         </div>
-        <button className="chip pitch-nav-btn" onClick={() => go(i + 1)} aria-label="Next slide">→</button>
+        <button className="chip pitch-nav-btn" onClick={() => move(1)} aria-label="Next slide">→</button>
       </footer>
       <p className="pitch-hint">Use ← → keys</p>
     </div>
