@@ -396,6 +396,8 @@ npm run deploy              # builds the web app, then deploys to https://bridge
 npm run dev:cf              # optional: the same Worker locally, on http://localhost:8787
 ```
 
+For a branch Preview, run `npm run build:web && npx wrangler preview`. In Workers Builds, use `npm run build:web` as the build command and `npx wrangler preview` as the non-production deploy command. Each Preview runs the sandbox API with its own `STATE` Durable Object namespace. [Cloudflare Preview configuration](https://developers.cloudflare.com/workers/previews/configuration/)
+
 Current deployment: `https://bridgekey.berkingurcan.workers.dev` (`/api/config` reports `walletMode: "testnet"`).
 
 It runs in testnet mode with the public contract IDs above. Public settings live in `wrangler.jsonc` under `vars`; add secrets with `npx wrangler secret put NAME` (at minimum `AGENT_SECRET_KEY` for real transfers). The Workers Free plan allows 10 ms of CPU per request: warm requests fit (the heaviest, Approve, takes about 3 ms), but the first ones after a cold start can take about 20 ms and fail. Set `BRIDGEKEY_MODE=sandbox` in `vars` if you need the demo to avoid that limit.
