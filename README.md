@@ -411,6 +411,8 @@ npm run deploy              # builds the web app, then deploys to https://bridge
 npm run dev:cf              # optional: the same Worker locally, on http://localhost:8787
 ```
 
+For a branch Preview, run `npm run build:web && npx wrangler preview`. In Workers Builds, use `npm run build:web` as the build command and `npx wrangler preview` as the non-production deploy command. Each Preview runs the sandbox API with its own `STATE` Durable Object namespace. [Cloudflare Preview configuration](https://developers.cloudflare.com/workers/previews/configuration/)
+
 The repository’s `wrangler.jsonc` starts the prototype API in sandbox mode. To run the prototype against Stellar Testnet, configure its public settings under `vars` and add any required secrets with `npx wrangler secret put NAME`. The guide at `/` is served as a static web app in either mode.
 
 ### Contract
